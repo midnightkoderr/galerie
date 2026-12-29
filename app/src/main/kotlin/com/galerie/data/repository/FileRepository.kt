@@ -101,16 +101,16 @@ class FileRepository(private val resolver: ContentResolver) {
     }
 
     /**
-     * Copies items into [tree], a folder picked by the user, with one subfolder per album.
+     * Copies items into [PHOTOS_FOLDER] inside [tree], a folder picked by the user, with one
+     * subfolder per album.
      * Files that are there already with the same size are skipped.
      */
     suspend fun backup(items: List<MediaItem>, tree: Uri) = withContext(Dispatchers.IO) {
-        val root = DocumentsContract.getTreeDocumentId(tree)
+        val root = subfolder(tree, DocumentsContract.getTreeDocumentId(tree), PHOTOS_FOLDER)
         val folders = children(tree, root)
         items.groupBy { it.relativePath.trim('/').replace('/', '-').ifEmpty { "Other" } }
             .forEach { (name, group) ->
-                val folder = folders[name]?.id
-                    ?: DocumentsContract.getDocumentId(create(tree, root, Document.MIME_TYPE_DIR, name))
+                val folder = subfolder(tree, root, name, folders)
                 val existing = children(tree, folder)
                 group.forEach { item ->
                     ensureActive()
@@ -125,6 +125,15 @@ class FileRepository(private val resolver: ContentResolver) {
                 }
             }
     }
+
+    /** The ID of the folder [name] inside [parent], which is created if it isn't there yet. */
+    private fun subfolder(
+        tree: Uri,
+        parent: String,
+        name: String,
+        existing: Map<String, Child> = children(tree, parent),
+    ): String = existing[name]?.id
+        ?: DocumentsContract.getDocumentId(create(tree, parent, Document.MIME_TYPE_DIR, name))
 
     private class Child(val id: String, val size: Long)
 
@@ -238,6 +247,8 @@ class FileRepository(private val resolver: ContentResolver) {
 
         /** Keeps the storage provider from adding a second extension to the name. */
         private const val ANY_TYPE = "application/octet-stream"
+
+        private const val PHOTOS_FOLDER = "photos-backup"
 
         /** Types that [rotate] can write. */
         val ROTATABLE_TYPES = setOf(JPEG, "image/png")

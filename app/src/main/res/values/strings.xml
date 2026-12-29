@@ -155,7 +155,7 @@
     <string name="strip_metadata_text">Such as location and camera. Not possible for videos and GIFs.</string>
     <string name="settings_library">Library</string>
     <string name="back_up">Back up photos and videos</string>
-    <string name="back_up_text">Copies new and changed files. Nothing is deleted from the folder.</string>
+    <string name="back_up_text">Copies new and changed files into photos-backup inside the backup folder. Nothing is deleted there.</string>
     <string name="backed_up">Backup finished</string>
 
     <string name="permission_title">Galerie needs access to your photos and videos</string>
