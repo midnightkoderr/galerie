@@ -32,6 +32,15 @@
     <string name="cannot_show">This file can\'t be shown</string>
     <string name="action_failed">That didn\'t work. Please try again.</string>
 
+    <string name="share">Share</string>
+    <string name="rotate">Rotate</string>
+    <string name="set_wallpaper">Set as wallpaper</string>
+    <string name="open_with">Open with</string>
+    <string name="picture_in_picture">Picture-in-picture</string>
+    <string name="videos_keep_metadata">Videos are shared with their metadata</string>
+    <string name="secure_delete">Delete securely</string>
+    <string name="secure_delete_text">The files are overwritten and then deleted. They don\'t go to the trash and can\'t be restored. Flash storage may still keep old copies that apps can\'t reach.</string>
+    <string name="securely_deleted">Deleted</string>
     <string name="rename">Rename</string>
     <string name="file_name">Name</string>
     <string name="copy_to">Copy to album</string>
@@ -63,6 +72,26 @@
     <string name="settings_grid">Grid</string>
     <string name="settings_columns">Columns</string>
     <string name="settings_tabs">Tabs</string>
+    <string name="settings_look">Look</string>
+    <string name="theme_black">Pitch black (OLED)</string>
+    <string name="theme_light">Light</string>
+    <string name="dynamic_color">Colours from wallpaper</string>
+    <string name="haptics">Vibrate on long press</string>
+    <string name="settings_video">Video</string>
+    <string name="auto_pip">Picture-in-picture when leaving the app</string>
+    <string name="settings_privacy">Privacy</string>
+    <string name="app_lock">App lock</string>
+    <string name="app_lock_text">Asks for your fingerprint, face or screen lock on start and after 30 seconds away</string>
+    <string name="app_lock_unavailable">Set up a screen lock in Android first</string>
+    <string name="app_locked">Galerie is locked</string>
+    <string name="unlock">Unlock</string>
+    <string name="block_screenshots">Block screenshots</string>
+    <string name="strip_metadata">Remove metadata when sharing photos</string>
+    <string name="strip_metadata_text">Such as location and camera. Not possible for videos and GIFs.</string>
+    <string name="settings_backup">Backup</string>
+    <string name="back_up">Back up to a folder</string>
+    <string name="back_up_text">Copies new and changed files. Nothing is deleted from the folder.</string>
+    <string name="backed_up">Backup finished</string>
 
     <string name="permission_title">Galerie needs access to your photos and videos</string>
     <string name="permission_text">They stay on this device. The app can\'t use the internet.</string>
