@@ -8,7 +8,11 @@ val releaseKeystore: String? = System.getenv("KEYSTORE_PATH")
 
 android {
     namespace = "com.galerie"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
 
     defaultConfig {
         applicationId = "com.galerie"
