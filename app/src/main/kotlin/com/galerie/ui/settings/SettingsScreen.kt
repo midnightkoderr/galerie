@@ -117,6 +117,7 @@ private fun LookSection(preferences: UserPreferences, onChange: Change) =
             },
             onSelect = { mode -> onChange { it.copy(themeMode = mode) } },
         )
+        AppIconPicker()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             SwitchRow(
                 Icons.Outlined.Palette,
