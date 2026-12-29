@@ -6,6 +6,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.SelectAll
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import com.galerie.R
@@ -32,6 +33,10 @@ fun MediaSelectionBar(
             stringResource(if (allFavorites) R.string.remove_favorite else R.string.add_favorite),
         ) {
             viewModel.setFavorite(selected, !allFavorites)
+            onClear()
+        }
+        BarButton(Icons.Filled.Share, stringResource(R.string.share)) {
+            viewModel.share(selected)
             onClear()
         }
         BarButton(Icons.Filled.Delete, stringResource(R.string.move_to_trash)) {

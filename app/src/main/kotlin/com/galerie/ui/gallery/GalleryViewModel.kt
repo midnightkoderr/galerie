@@ -20,6 +20,7 @@ import com.galerie.data.model.filteredBy
 import com.galerie.data.model.sortedBy
 import com.galerie.data.repository.FileRepository
 import com.galerie.data.repository.MediaRepository
+import com.galerie.data.repository.ShareRepository
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -48,6 +49,7 @@ import kotlinx.coroutines.withContext
 class GalleryViewModel(
     private val repository: MediaRepository,
     private val files: FileRepository,
+    private val sharing: ShareRepository,
     private val preferencesRepository: UserPreferencesRepository,
     val thumbnails: ThumbnailCache,
 ) : ViewModel() {
@@ -88,6 +90,17 @@ class GalleryViewModel(
 
     /** String resources to show briefly. */
     val messages: Flow<Int> = messageChannel.receiveAsFlow()
+
+    /** What to share: content URIs and their common MIME type. */
+    class Share(val uris: List<Uri>, val mimeType: String)
+
+    private val shareChannel = Channel<Share>(Channel.BUFFERED)
+    val shares: Flow<Share> = shareChannel.receiveAsFlow()
+
+    private val _isLocked = MutableStateFlow(true)
+
+    /** Only matters while the app lock is turned on. */
+    val isLocked = _isLocked.asStateFlow()
 
     private val _isWorking = MutableStateFlow(false)
 
@@ -149,6 +162,45 @@ class GalleryViewModel(
     fun import(sources: List<Uri>) {
         if (sources.isEmpty()) return
         viewModelScope.launch { work(R.string.imported) { files.import(sources) } }
+    }
+
+    fun rotate(item: MediaItem) =
+        request(listOf(item), repository::writeRequest) {
+            work { files.rotate(item) }
+            evict(it)
+        }
+
+    fun secureDelete(items: List<MediaItem>) =
+        request(items, repository::writeRequest) { chunk ->
+            work(R.string.securely_deleted) { files.secureDelete(chunk) }
+            evict(chunk)
+        }
+
+    fun backup(folder: Uri) {
+        viewModelScope.launch {
+            work(R.string.backed_up) { files.backup(media.filterNotNull().first(), folder) }
+        }
+    }
+
+    fun share(items: List<MediaItem>) {
+        if (items.isEmpty()) return
+        viewModelScope.launch {
+            val strip = preferences.filterNotNull().first().stripMetadata
+            val note = R.string.videos_keep_metadata.takeIf { strip && items.any { it.isVideo } }
+            work(note) {
+                val uris = if (strip) sharing.withoutMetadata(items) else items.map { it.uri }
+                val type = when {
+                    items.all { it.isVideo } -> "video/*"
+                    items.none { it.isVideo } -> "image/*"
+                    else -> "*/*"
+                }
+                shareChannel.send(Share(uris, type))
+            }
+        }
+    }
+
+    fun setLocked(locked: Boolean) {
+        _isLocked.value = locked
     }
 
     fun findDuplicates() {
@@ -231,6 +283,7 @@ class GalleryViewModel(
                 GalleryViewModel(
                     app.mediaRepository,
                     app.fileRepository,
+                    app.shareRepository,
                     app.preferencesRepository,
                     app.thumbnailCache,
                 )
