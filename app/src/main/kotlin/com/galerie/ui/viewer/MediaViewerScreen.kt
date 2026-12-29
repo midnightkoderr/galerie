@@ -46,6 +46,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.galerie.R
 import com.galerie.data.cache.ThumbnailCache
 import com.galerie.data.model.MediaItem
+import com.galerie.data.model.UserPreferences
 import com.galerie.ui.components.BarButton
 import com.galerie.ui.components.MediaThumbnail
 import com.galerie.ui.gallery.GalleryViewModel
@@ -58,7 +59,7 @@ fun MediaViewerScreen(
     source: String,
     startId: Long,
     viewModel: GalleryViewModel,
-    autoPictureInPicture: Boolean,
+    preferences: UserPreferences,
     onBack: () -> Unit,
 ) {
     val media by viewModel.media.collectAsStateWithLifecycle()
@@ -73,7 +74,7 @@ fun MediaViewerScreen(
         when {
             items == null -> Loading()
             items.isEmpty() -> LaunchedEffect(Unit) { onBack() }
-            else -> Viewer(items, startId, viewModel, autoPictureInPicture, onBack)
+            else -> Viewer(items, startId, viewModel, preferences, onBack)
         }
     }
 }
@@ -83,7 +84,7 @@ private fun Viewer(
     items: List<MediaItem>,
     startId: Long,
     viewModel: GalleryViewModel,
-    autoPictureInPicture: Boolean,
+    preferences: UserPreferences,
     onBack: () -> Unit,
 ) {
     val pager = rememberPagerState(
@@ -96,7 +97,7 @@ private fun Viewer(
     // Videos have their own controls, so the bars stay
     val inPictureInPicture = isInPictureInPicture()
     val barsVisible = (showBars || current.isVideo) && !inPictureInPicture
-    SystemBars(visible = barsVisible)
+    SystemBars(visible = barsVisible, keepScreenOn = preferences.keepScreenOn)
     LaunchedEffect(pager.settledPage) { zoomed = false }
 
     Box(Modifier.fillMaxSize()) {
@@ -117,8 +118,9 @@ private fun Viewer(
                     onZoomChange = { zoomed = it },
                 )
                 isCurrent -> VideoPlayer(
-                    item.uri,
-                    if (inPictureInPicture) {
+                    uri = item.uri,
+                    preferences = preferences,
+                    modifier = if (inPictureInPicture) {
                         Modifier
                     } else {
                         Modifier
@@ -126,7 +128,6 @@ private fun Viewer(
                             .navigationBarsPadding()
                             .padding(vertical = 56.dp)
                     },
-                    autoPictureInPicture = autoPictureInPicture,
                 )
                 else -> MediaThumbnail(
                     item,
@@ -201,9 +202,9 @@ private fun ViewerBar(
     }
 }
 
-/** Light icons on black, hidden together with the viewer's bars. Also keeps the screen on. */
+/** Light icons on black, hidden together with the viewer's bars. */
 @Composable
-fun SystemBars(visible: Boolean) {
+fun SystemBars(visible: Boolean, keepScreenOn: Boolean) {
     val window = LocalActivity.current?.window ?: return
     val view = LocalView.current
     val controller = remember(window, view) { WindowCompat.getInsetsController(window, view) }
@@ -214,13 +215,15 @@ fun SystemBars(visible: Boolean) {
         controller.isAppearanceLightNavigationBars = false
         controller.systemBarsBehavior =
             WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        view.keepScreenOn = true
         onDispose {
             controller.isAppearanceLightStatusBars = lightStatusBars
             controller.isAppearanceLightNavigationBars = lightNavigationBars
             controller.show(WindowInsetsCompat.Type.systemBars())
-            view.keepScreenOn = false
         }
+    }
+    DisposableEffect(view, keepScreenOn) {
+        view.keepScreenOn = keepScreenOn
+        onDispose { view.keepScreenOn = false }
     }
     LaunchedEffect(controller, visible) {
         if (visible) {

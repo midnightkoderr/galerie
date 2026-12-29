@@ -10,20 +10,24 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
+import com.galerie.data.model.UserPreferences
 
-/** Plays while it is on screen. Leaving the page releases the player. */
+/** Stops when it leaves the screen. Leaving the page releases the player. */
 @Composable
-fun VideoPlayer(uri: Uri, modifier: Modifier = Modifier, autoPictureInPicture: Boolean = false) {
-    if (autoPictureInPicture) AutoPictureInPicture()
+fun VideoPlayer(uri: Uri, preferences: UserPreferences, modifier: Modifier = Modifier) {
+    if (preferences.autoPictureInPicture) AutoPictureInPicture()
     val showControls = !isInPictureInPicture()
     val context = LocalContext.current
     val player = remember(uri) {
         ExoPlayer.Builder(context).build().apply {
             setMediaItem(MediaItem.fromUri(uri))
             prepare()
-            playWhenReady = true
+            playWhenReady = preferences.autoplayVideos
+            repeatMode = if (preferences.loopVideos) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
+            volume = if (preferences.muteVideos) 0f else 1f
         }
     }
     LifecycleStartEffect(player) {

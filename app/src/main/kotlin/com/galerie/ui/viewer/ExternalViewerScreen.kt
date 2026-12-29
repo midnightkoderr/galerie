@@ -13,13 +13,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import com.galerie.data.model.UserPreferences
 
 /** A single file opened from another app, which needs no access to the rest of the media. */
 @Composable
-fun ExternalViewerScreen(uri: Uri, isVideo: Boolean, autoPictureInPicture: Boolean) {
+fun ExternalViewerScreen(uri: Uri, isVideo: Boolean, preferences: UserPreferences) {
     var showBars by remember { mutableStateOf(true) }
     val inPictureInPicture = isInPictureInPicture()
-    SystemBars(visible = showBars && !inPictureInPicture)
+    SystemBars(
+        visible = showBars && !inPictureInPicture,
+        keepScreenOn = preferences.keepScreenOn,
+    )
     Box(
         Modifier
             .fillMaxSize()
@@ -27,15 +31,15 @@ fun ExternalViewerScreen(uri: Uri, isVideo: Boolean, autoPictureInPicture: Boole
     ) {
         if (isVideo) {
             VideoPlayer(
-                uri,
-                if (inPictureInPicture) {
+                uri = uri,
+                preferences = preferences,
+                modifier = if (inPictureInPicture) {
                     Modifier
                 } else {
                     Modifier
                         .statusBarsPadding()
                         .navigationBarsPadding()
                 },
-                autoPictureInPicture = autoPictureInPicture,
             )
         } else {
             ZoomableImage(
