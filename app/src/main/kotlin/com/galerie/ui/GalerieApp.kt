@@ -15,7 +15,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -28,20 +27,22 @@ import com.galerie.ui.duplicates.DuplicatesScreen
 import com.galerie.ui.gallery.AlbumScreen
 import com.galerie.ui.gallery.GalleryScreen
 import com.galerie.ui.gallery.GalleryViewModel
+import com.galerie.ui.lock.LockScreen
 import com.galerie.ui.settings.SettingsScreen
 import com.galerie.ui.trash.TrashScreen
 import com.galerie.ui.viewer.MediaViewerScreen
 
 @Composable
-fun GalerieApp(viewModel: GalleryViewModel = viewModel(factory = GalleryViewModel.Factory)) {
+fun GalerieApp(viewModel: GalleryViewModel, preferences: UserPreferences) {
     SystemRequests(viewModel)
-    val preferences by viewModel.preferences.collectAsStateWithLifecycle()
-    // Nothing is shown until the last used tab is known, which takes a moment on start
-    preferences?.let { loaded ->
+    val isLocked by viewModel.isLocked.collectAsStateWithLifecycle()
+    if (preferences.appLock && isLocked) {
+        LockScreen(onUnlock = { viewModel.setLocked(false) })
+    } else {
         PermissionGate(onAccessChanged = viewModel::reload) { banner ->
             val isWorking by viewModel.isWorking.collectAsStateWithLifecycle()
             Box {
-                GalerieNavigation(viewModel, loaded, banner)
+                GalerieNavigation(viewModel, preferences, banner)
                 if (isWorking) {
                     LinearProgressIndicator(
                         Modifier
@@ -63,6 +64,9 @@ private fun SystemRequests(viewModel: GalleryViewModel) {
     }
     LaunchedEffect(viewModel) {
         viewModel.requests.collect { launcher.launch(IntentSenderRequest.Builder(it).build()) }
+    }
+    LaunchedEffect(viewModel) {
+        viewModel.shares.collect { context.share(it.uris, it.mimeType) }
     }
     LaunchedEffect(viewModel) {
         viewModel.messages.collect {
@@ -115,13 +119,14 @@ private fun GalerieNavigation(
                 source = entry.arguments?.getString("source").orEmpty(),
                 startId = entry.arguments?.getLong("id") ?: 0,
                 viewModel = viewModel,
+                autoPictureInPicture = preferences.autoPictureInPicture,
                 onBack = back,
             )
         }
         composable("trash") { TrashScreen(viewModel, preferences, back) }
         composable("duplicates") { DuplicatesScreen(viewModel, back) }
         composable("settings") {
-            SettingsScreen(preferences, viewModel::updatePreferences, back)
+            SettingsScreen(preferences, viewModel::updatePreferences, viewModel::backup, back)
         }
     }
 }
