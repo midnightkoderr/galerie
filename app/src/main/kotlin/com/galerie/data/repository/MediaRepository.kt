@@ -1,7 +1,7 @@
 package com.galerie.data.repository
 
+import android.app.PendingIntent
 import android.content.ContentResolver
-import android.content.IntentSender
 import android.database.ContentObserver
 import android.database.Cursor
 import android.net.Uri
@@ -28,14 +28,14 @@ class MediaRepository(private val resolver: ContentResolver) {
     /** Items in the trash, the ones removed soonest first. */
     fun observeTrash(): Flow<List<MediaItem>> = observe { query(trashedOnly = true) }
 
-    fun favoriteRequest(items: List<MediaItem>, favorite: Boolean): IntentSender =
-        MediaStore.createFavoriteRequest(resolver, items.map { it.uri }, favorite).intentSender
+    fun favoriteRequest(items: List<MediaItem>, favorite: Boolean): PendingIntent =
+        MediaStore.createFavoriteRequest(resolver, items.map { it.uri }, favorite)
 
-    fun trashRequest(items: List<MediaItem>, trashed: Boolean): IntentSender =
-        MediaStore.createTrashRequest(resolver, items.map { it.uri }, trashed).intentSender
+    fun trashRequest(items: List<MediaItem>, trashed: Boolean): PendingIntent =
+        MediaStore.createTrashRequest(resolver, items.map { it.uri }, trashed)
 
-    fun deleteRequest(items: List<MediaItem>): IntentSender =
-        MediaStore.createDeleteRequest(resolver, items.map { it.uri }).intentSender
+    fun deleteRequest(items: List<MediaItem>): PendingIntent =
+        MediaStore.createDeleteRequest(resolver, items.map { it.uri })
 
     @OptIn(FlowPreview::class)
     private fun observe(load: () -> List<MediaItem>): Flow<List<MediaItem>> =
