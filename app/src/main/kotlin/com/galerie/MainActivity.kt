@@ -29,8 +29,6 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        // Ignores taps while another app draws over this one, against tapjacking
-        window.decorView.filterTouchesWhenObscured = true
         setContent {
             val preferences by viewModel.preferences.collectAsStateWithLifecycle()
             // Nothing is shown until the settings are known, which takes a moment on start
@@ -40,7 +38,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        if (stoppedAt > 0 && SystemClock.elapsedRealtime() - stoppedAt > LOCK_DELAY_MILLIS) {
+        val delayMillis = (viewModel.preferences.value?.lockDelaySeconds ?: 0) * 1000L
+        if (stoppedAt > 0 && SystemClock.elapsedRealtime() - stoppedAt > delayMillis) {
             viewModel.setLocked(true)
         }
     }
@@ -55,6 +54,8 @@ class MainActivity : ComponentActivity() {
         // The app lock also hides the preview in the list of recent apps
         val isSecure = preferences.blockScreenshots || preferences.appLock
         SideEffect {
+            // Ignores taps while another app draws over this one, against tapjacking
+            window.decorView.filterTouchesWhenObscured = preferences.blockOverlays
             window.setFlags(
                 if (isSecure) WindowManager.LayoutParams.FLAG_SECURE else 0,
                 WindowManager.LayoutParams.FLAG_SECURE,
@@ -71,7 +72,7 @@ class MainActivity : ComponentActivity() {
                     ExternalViewerScreen(
                         uri = file,
                         isVideo = type.orEmpty().startsWith("video/"),
-                        autoPictureInPicture = preferences.autoPictureInPicture,
+                        preferences = preferences,
                     )
                 }
             }
@@ -80,9 +81,5 @@ class MainActivity : ComponentActivity() {
 
     private object NoHaptics : HapticFeedback {
         override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) = Unit
-    }
-
-    private companion object {
-        const val LOCK_DELAY_MILLIS = 30_000L
     }
 }

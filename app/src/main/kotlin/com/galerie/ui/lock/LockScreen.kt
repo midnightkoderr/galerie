@@ -6,6 +6,7 @@ import android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_WEA
 import android.hardware.biometrics.BiometricManager.Authenticators.DEVICE_CREDENTIAL
 import android.hardware.biometrics.BiometricPrompt
 import android.os.CancellationSignal
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Lock
@@ -17,6 +18,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.galerie.R
 import com.galerie.ui.components.EmptyState
 
@@ -48,19 +51,30 @@ fun Context.authenticate(onSuccess: () -> Unit) {
         )
 }
 
+/** A window of its own, so that it also covers open menus and dialogs. */
 @Composable
 fun LockScreen(onUnlock: () -> Unit) {
     val context = LocalContext.current
+    val activity = LocalActivity.current
     LaunchedEffect(Unit) { context.authenticate(onUnlock) }
-    Scaffold { padding ->
-        EmptyState(
-            Icons.Filled.Lock,
-            stringResource(R.string.app_locked),
-            "",
-            Modifier.padding(padding),
-        ) {
-            Button(onClick = { context.authenticate(onUnlock) }) {
-                Text(stringResource(R.string.unlock))
+    Dialog(
+        onDismissRequest = { activity?.moveTaskToBack(true) },
+        properties = DialogProperties(
+            dismissOnClickOutside = false,
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
+        ),
+    ) {
+        Scaffold { padding ->
+            EmptyState(
+                Icons.Filled.Lock,
+                stringResource(R.string.app_locked),
+                stringResource(R.string.app_lock_text),
+                Modifier.padding(padding),
+            ) {
+                Button(onClick = { context.authenticate(onUnlock) }) {
+                    Text(stringResource(R.string.unlock))
+                }
             }
         }
     }

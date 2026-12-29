@@ -12,7 +12,11 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavType
@@ -36,23 +40,27 @@ import com.galerie.ui.viewer.MediaViewerScreen
 fun GalerieApp(viewModel: GalleryViewModel, preferences: UserPreferences) {
     SystemRequests(viewModel)
     val isLocked by viewModel.isLocked.collectAsStateWithLifecycle()
-    if (preferences.appLock && isLocked) {
-        LockScreen(onUnlock = { viewModel.setLocked(false) })
-    } else {
-        PermissionGate(onAccessChanged = viewModel::reload) { banner ->
-            val isWorking by viewModel.isWorking.collectAsStateWithLifecycle()
-            Box {
+    val showLock = preferences.appLock && isLocked
+    // Kept while locked, so that the open screen and a file picker's result are not lost
+    var wasOpened by remember { mutableStateOf(false) }
+    if (!showLock) wasOpened = true
+
+    if (wasOpened) {
+        Box(Modifier.alpha(if (showLock) 0f else 1f)) {
+            PermissionGate(onAccessChanged = viewModel::reload) { banner ->
                 GalerieNavigation(viewModel, preferences, banner)
-                if (isWorking) {
-                    LinearProgressIndicator(
-                        Modifier
-                            .fillMaxWidth()
-                            .statusBarsPadding(),
-                    )
-                }
+            }
+            val isWorking by viewModel.isWorking.collectAsStateWithLifecycle()
+            if (isWorking) {
+                LinearProgressIndicator(
+                    Modifier
+                        .fillMaxWidth()
+                        .statusBarsPadding(),
+                )
             }
         }
     }
+    if (showLock) LockScreen(onUnlock = { viewModel.setLocked(false) })
 }
 
 /** Shows Android's own confirmation dialogs for changes to files. */
@@ -119,14 +127,22 @@ private fun GalerieNavigation(
                 source = entry.arguments?.getString("source").orEmpty(),
                 startId = entry.arguments?.getLong("id") ?: 0,
                 viewModel = viewModel,
-                autoPictureInPicture = preferences.autoPictureInPicture,
+                preferences = preferences,
                 onBack = back,
             )
         }
         composable("trash") { TrashScreen(viewModel, preferences, back) }
         composable("duplicates") { DuplicatesScreen(viewModel, back) }
         composable("settings") {
-            SettingsScreen(preferences, viewModel::updatePreferences, viewModel::backup, back)
+            SettingsScreen(
+                preferences = preferences,
+                onChange = viewModel::updatePreferences,
+                onImport = viewModel::import,
+                onBackup = viewModel::backup,
+                onOpenDuplicates = { navigation.navigate("duplicates") },
+                onOpenTrash = { navigation.navigate("trash") },
+                onBack = back,
+            )
         }
     }
 }
