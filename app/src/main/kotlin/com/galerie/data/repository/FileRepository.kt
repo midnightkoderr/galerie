@@ -2,17 +2,25 @@ package com.galerie.data.repository
 
 import android.content.ContentResolver
 import android.content.ContentValues
+import android.graphics.Bitmap
+import android.graphics.ImageDecoder
+import android.graphics.Matrix
 import android.net.Uri
 import android.os.Environment
+import android.provider.DocumentsContract
+import android.provider.DocumentsContract.Document
 import android.provider.MediaStore.MediaColumns
 import android.provider.MediaStore.Images
 import android.provider.MediaStore.VOLUME_EXTERNAL_PRIMARY
 import android.provider.MediaStore.Video
 import android.provider.OpenableColumns
+import androidx.exifinterface.media.ExifInterface
 import com.galerie.data.model.MediaItem
+import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
 import java.security.MessageDigest
+import java.security.SecureRandom
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -47,6 +55,100 @@ class FileRepository(private val resolver: ContentResolver) {
             insert(source, displayName(source), type, IMPORT_FOLDER)
         }
     }
+
+    /** Turns a photo clockwise. JPEG files only get a new orientation and lose no quality. */
+    suspend fun rotate(item: MediaItem) = withContext(Dispatchers.IO) {
+        if (item.mimeType == JPEG) {
+            openFile(item.uri, "rw").use {
+                ExifInterface(it.fileDescriptor).apply {
+                    rotate(90)
+                    saveAttributes()
+                }
+            }
+        } else {
+            val source = ImageDecoder.createSource(resolver, item.uri)
+            val bitmap = ImageDecoder.decodeBitmap(source) { decoder, _, _ ->
+                decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+            }
+            val turned = Bitmap.createBitmap(
+                bitmap, 0, 0, bitmap.width, bitmap.height, Matrix().apply { postRotate(90f) }, true,
+            )
+            val output = resolver.openOutputStream(item.uri, "wt")
+                ?: throw IOException("Can't write ${item.uri}")
+            output.use { turned.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
+    }
+
+    /** Overwrites the content with random data before deleting the file. */
+    suspend fun secureDelete(items: List<MediaItem>) = withContext(Dispatchers.IO) {
+        val random = SecureRandom()
+        val buffer = ByteArray(DEFAULT_BUFFER_SIZE * 8)
+        items.forEach { item ->
+            openFile(item.uri, "rw").use { file ->
+                FileOutputStream(file.fileDescriptor).use { output ->
+                    var left = file.statSize
+                    while (left > 0) {
+                        random.nextBytes(buffer)
+                        val count = minOf(left, buffer.size.toLong()).toInt()
+                        output.write(buffer, 0, count)
+                        left -= count
+                    }
+                    output.fd.sync()
+                }
+            }
+            if (resolver.delete(item.uri, null, null) == 0) throw IOException("Not deleted")
+        }
+    }
+
+    /**
+     * Copies items into [tree], a folder picked by the user, with one subfolder per album.
+     * Files that are there already with the same size are skipped.
+     */
+    suspend fun backup(items: List<MediaItem>, tree: Uri) = withContext(Dispatchers.IO) {
+        val root = DocumentsContract.getTreeDocumentId(tree)
+        val folders = children(tree, root)
+        items.groupBy { it.relativePath.trim('/').replace('/', '-').ifEmpty { "Other" } }
+            .forEach { (name, group) ->
+                val folder = folders[name]?.id
+                    ?: DocumentsContract.getDocumentId(create(tree, root, Document.MIME_TYPE_DIR, name))
+                val existing = children(tree, folder)
+                group.forEach { item ->
+                    ensureActive()
+                    val old = existing[item.displayName]
+                    if (old?.size != item.size) {
+                        val target = old?.let { DocumentsContract.buildDocumentUriUsingTree(tree, it.id) }
+                            ?: create(tree, folder, ANY_TYPE, item.displayName)
+                        val output = resolver.openOutputStream(target, "wt")
+                            ?: throw IOException("Can't write $target")
+                        output.use { open(item.uri).use { input -> input.copyTo(it) } }
+                    }
+                }
+            }
+    }
+
+    private class Child(val id: String, val size: Long)
+
+    private fun children(tree: Uri, folder: String): Map<String, Child> {
+        val uri = DocumentsContract.buildChildDocumentsUriUsingTree(tree, folder)
+        val columns =
+            arrayOf(Document.COLUMN_DISPLAY_NAME, Document.COLUMN_DOCUMENT_ID, Document.COLUMN_SIZE)
+        val cursor = resolver.query(uri, columns, null, null, null)
+            ?: throw IOException("Can't read the backup folder")
+        return cursor.use {
+            buildMap {
+                while (it.moveToNext()) put(it.getString(0), Child(it.getString(1), it.getLong(2)))
+            }
+        }
+    }
+
+    private fun create(tree: Uri, folder: String, mimeType: String, name: String): Uri {
+        val parent = DocumentsContract.buildDocumentUriUsingTree(tree, folder)
+        return DocumentsContract.createDocument(resolver, parent, mimeType, name)
+            ?: throw IOException("Can't create $name")
+    }
+
+    private fun openFile(uri: Uri, mode: String) =
+        resolver.openFileDescriptor(uri, mode) ?: throw IOException("Can't open $uri")
 
     /** Groups of files with identical content, the ones that waste most space first. */
     suspend fun findDuplicates(items: List<MediaItem>): List<List<MediaItem>> =
@@ -132,6 +234,14 @@ class FileRepository(private val resolver: ContentResolver) {
     }
 
     companion object {
+        private const val JPEG = "image/jpeg"
+
+        /** Keeps the storage provider from adding a second extension to the name. */
+        private const val ANY_TYPE = "application/octet-stream"
+
+        /** Types that [rotate] can write. */
+        val ROTATABLE_TYPES = setOf(JPEG, "image/png")
+
         val IMPORT_FOLDER = "${Environment.DIRECTORY_PICTURES}/Imported/"
     }
 }
