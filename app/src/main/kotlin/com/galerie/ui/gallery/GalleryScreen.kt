@@ -70,12 +70,14 @@ import com.galerie.ui.components.MediaGrid
 /** Which list the viewer pages through. Used as part of its route. */
 object MediaSource {
     const val RESULTS = "results"
+    const val PHOTOS = "photos"
     const val VIDEOS = "videos"
     const val FAVORITES = "favorites"
     fun album(id: Long) = "album:$id"
 
     fun select(source: String, media: List<MediaItem>?, results: List<MediaItem>?) = when (source) {
         RESULTS -> results
+        PHOTOS -> results?.filteredBy(MediaFilter.Photos)
         VIDEOS -> media?.filteredBy(MediaFilter.Videos)
         FAVORITES -> media?.filteredBy(MediaFilter.Favorites)
         else -> media?.filter { album(it.bucketId) == source }
@@ -122,6 +124,8 @@ fun GalleryScreen(
     val importer = rememberLauncherForActivityResult(OpenMultipleDocuments(), viewModel::import)
 
     val source = when (tab) {
+        // Searching from here finds videos too, as on the Search tab
+        HomeTab.Photos -> if (query.isBlank()) MediaSource.PHOTOS else MediaSource.RESULTS
         HomeTab.Videos -> MediaSource.VIDEOS
         HomeTab.Favorites -> MediaSource.FAVORITES
         else -> MediaSource.RESULTS
@@ -369,7 +373,7 @@ private fun ViewButton(current: String, onClick: () -> Unit) = BarButton(
 private fun FilterMenu(current: MediaFilter, onSelect: (MediaFilter) -> Unit) = ChoiceMenu(
     icon = Icons.Filled.FilterList,
     description = R.string.filter,
-    options = MediaFilter.entries,
+    options = listOf(MediaFilter.All, MediaFilter.Favorites),
     current = current,
     title = { stringResource(it.title) },
     onSelect = onSelect,
