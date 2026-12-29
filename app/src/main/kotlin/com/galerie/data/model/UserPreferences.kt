@@ -11,6 +11,8 @@ data class UserPreferences(
     val showFavoritesTab: Boolean = true,
     val showSearchTab: Boolean = true,
     val lastTab: HomeTab = HomeTab.Photos,
+    /** URI of the folder for backups, or null if none was picked yet. */
+    val backupFolder: String? = null,
     val albumsAsGrid: Boolean = true,
     val albumColumnCount: Int = 2,
     val sortOrder: SortOrder = SortOrder.Newest,

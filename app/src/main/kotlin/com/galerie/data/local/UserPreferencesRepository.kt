@@ -41,6 +41,7 @@ class UserPreferencesRepository(context: Context) {
             showFavoritesTab = stored[SHOW_FAVORITES] ?: defaults.showFavoritesTab,
             showSearchTab = stored[SHOW_SEARCH] ?: defaults.showSearchTab,
             lastTab = enumOr(stored[LAST_TAB], defaults.lastTab),
+            backupFolder = stored[BACKUP_FOLDER],
             albumsAsGrid = stored[ALBUMS_AS_GRID] ?: defaults.albumsAsGrid,
             albumColumnCount = (stored[ALBUM_COLUMNS] ?: defaults.albumColumnCount)
                 .coerceIn(UserPreferences.ALBUM_COLUMN_RANGE),
@@ -72,6 +73,7 @@ class UserPreferencesRepository(context: Context) {
         stored[SHOW_FAVORITES] = value.showFavoritesTab
         stored[SHOW_SEARCH] = value.showSearchTab
         stored[LAST_TAB] = value.lastTab.name
+        value.backupFolder?.let { stored[BACKUP_FOLDER] = it }
         stored[ALBUMS_AS_GRID] = value.albumsAsGrid
         stored[ALBUM_COLUMNS] = value.albumColumnCount
         stored[SORT_ORDER] = value.sortOrder.name
@@ -101,6 +103,7 @@ class UserPreferencesRepository(context: Context) {
         val SHOW_FAVORITES = booleanPreferencesKey("show_favorites_tab")
         val SHOW_SEARCH = booleanPreferencesKey("show_search_tab")
         val LAST_TAB = stringPreferencesKey("last_tab")
+        val BACKUP_FOLDER = stringPreferencesKey("backup_folder")
         val ALBUMS_AS_GRID = booleanPreferencesKey("albums_as_grid")
         val ALBUM_COLUMNS = intPreferencesKey("album_column_count")
         val SORT_ORDER = stringPreferencesKey("sort_order")

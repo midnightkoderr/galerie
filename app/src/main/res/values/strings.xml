@@ -116,6 +116,17 @@
     <string name="icon_aperture">Aperture</string>
     <string name="icon_golden_hour">Golden hour</string>
     <string name="icon_butterfly">Butterfly</string>
+    <string name="settings_backup">Backup</string>
+    <string name="backup_folder">Backup folder</string>
+    <string name="backup_folder_none">Not chosen yet</string>
+    <string name="backup_folder_missing">The backup folder can\'t be used. Please choose it again.</string>
+    <string name="save_settings">Save settings</string>
+    <string name="save_settings_text">As a JSON file in the backup folder</string>
+    <string name="restore_settings">Restore settings</string>
+    <string name="restore_settings_text">From a saved file. The app lock stays as it is.</string>
+    <string name="settings_saved">Settings saved</string>
+    <string name="settings_restored">Settings restored</string>
+    <string name="not_a_settings_file">This isn\'t a Galerie settings file</string>
     <string name="settings_about">About</string>
     <string name="photo_access">Photo access</string>
     <string name="photo_access_text">Permissions in the system settings</string>
@@ -143,7 +154,7 @@
     <string name="strip_metadata">Remove metadata when sharing photos</string>
     <string name="strip_metadata_text">Such as location and camera. Not possible for videos and GIFs.</string>
     <string name="settings_library">Library</string>
-    <string name="back_up">Back up to a folder</string>
+    <string name="back_up">Back up photos and videos</string>
     <string name="back_up_text">Copies new and changed files. Nothing is deleted from the folder.</string>
     <string name="backed_up">Backup finished</string>
 

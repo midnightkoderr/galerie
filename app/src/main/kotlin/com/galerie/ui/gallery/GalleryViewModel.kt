@@ -3,6 +3,7 @@ package com.galerie.ui.gallery
 import android.app.PendingIntent
 import android.content.IntentSender
 import android.net.Uri
+import androidx.core.net.toUri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.viewModelScope
@@ -11,6 +12,11 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.galerie.GalerieApplication
 import com.galerie.R
 import com.galerie.data.cache.ThumbnailCache
+import com.galerie.data.local.AppIcons
+import com.galerie.data.local.NotASettingsFile
+import com.galerie.data.local.BackupFolder
+import com.galerie.data.local.BackupFolderMissing
+import com.galerie.data.local.SettingsJson
 import com.galerie.data.local.UserPreferencesRepository
 import com.galerie.data.model.HomeTab
 import com.galerie.data.model.MediaFilter
@@ -44,6 +50,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/** What to copy into the backup folder. */
+enum class BackupTask { Photos, Settings }
+
 /** Lists are null while they are being loaded for the first time. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class GalleryViewModel(
@@ -51,6 +60,8 @@ class GalleryViewModel(
     private val files: FileRepository,
     private val sharing: ShareRepository,
     private val preferencesRepository: UserPreferencesRepository,
+    private val backupFolder: BackupFolder,
+    val appIcons: AppIcons,
     val thumbnails: ThumbnailCache,
 ) : ViewModel() {
 
@@ -137,6 +148,50 @@ class GalleryViewModel(
         viewModelScope.launch { preferencesRepository.update(change) }
     }
 
+    /** Remembers [folder] for all backups and then runs [task], if there is one. */
+    fun chooseBackupFolder(folder: Uri, task: BackupTask?) {
+        viewModelScope.launch {
+            work {
+                val previous = preferences.filterNotNull().first().backupFolder?.toUri()
+                backupFolder.remember(folder, previous)
+                preferencesRepository.update { it.copy(backupFolder = folder.toString()) }
+            }
+            if (task != null) backUp(task, folder)
+        }
+    }
+
+    /** Needs a folder, see [chooseBackupFolder]. */
+    fun backUp(task: BackupTask) {
+        val folder = preferences.value?.backupFolder?.toUri() ?: return
+        viewModelScope.launch { backUp(task, folder) }
+    }
+
+    private suspend fun backUp(task: BackupTask, folder: Uri) = when (task) {
+        BackupTask.Photos -> work(R.string.backed_up) {
+            backupFolder.check(folder)
+            files.backup(media.filterNotNull().first(), folder)
+        }
+        BackupTask.Settings -> work(R.string.settings_saved) {
+            backupFolder.check(folder)
+            val current = preferences.filterNotNull().first()
+            backupFolder.saveSettings(folder, SettingsJson.write(current, appIcons.current.value))
+        }
+    }
+
+    fun restoreSettings(file: Uri) {
+        viewModelScope.launch {
+            work(R.string.settings_restored) {
+                val text = backupFolder.loadSettings(file)
+                var icon = appIcons.current.value
+                preferencesRepository.update { current ->
+                    SettingsJson.read(text, current, icon).also { icon = it.icon }.preferences
+                }
+                // Last, as Android may close the app when its icon changes
+                if (icon != appIcons.current.value) appIcons.select(icon)
+            }
+        }
+    }
+
     /** Needed after the permission changed, which MediaStore does not report. */
     fun reload() = reload.update { it + 1 }
 
@@ -175,12 +230,6 @@ class GalleryViewModel(
             work(R.string.securely_deleted) { files.secureDelete(chunk) }
             evict(chunk)
         }
-
-    fun backup(folder: Uri) {
-        viewModelScope.launch {
-            work(R.string.backed_up) { files.backup(media.filterNotNull().first(), folder) }
-        }
-    }
 
     fun share(items: List<MediaItem>) {
         if (items.isEmpty()) return
@@ -233,6 +282,10 @@ class GalleryViewModel(
             doneMessage
         } catch (error: CancellationException) {
             throw error
+        } catch (_: BackupFolderMissing) {
+            R.string.backup_folder_missing
+        } catch (_: NotASettingsFile) {
+            R.string.not_a_settings_file
         } catch (_: IOException) {
             R.string.action_failed
         } catch (_: RuntimeException) {
@@ -285,6 +338,8 @@ class GalleryViewModel(
                     app.fileRepository,
                     app.shareRepository,
                     app.preferencesRepository,
+                    app.backupFolder,
+                    app.appIcons,
                     app.thumbnailCache,
                 )
             }
