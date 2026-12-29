@@ -16,7 +16,7 @@ class SettingsJsonTest {
     /** Every setting differs from its default, so one that is forgotten makes the test fail. */
     private val changed = UserPreferences(
         gridColumnCount = 5,
-        showVideosTab = true,
+        showVideosTab = false,
         showFavoritesTab = false,
         showSearchTab = false,
         albumsAsGrid = false,

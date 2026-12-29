@@ -7,7 +7,7 @@ enum class ThemeMode { Black, Light }
 
 data class UserPreferences(
     val gridColumnCount: Int = DEFAULT_COLUMNS,
-    val showVideosTab: Boolean = false,
+    val showVideosTab: Boolean = true,
     val showFavoritesTab: Boolean = true,
     val showSearchTab: Boolean = true,
     val lastTab: HomeTab = HomeTab.Photos,
