@@ -20,6 +20,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -57,6 +58,7 @@ fun MediaViewerScreen(
     source: String,
     startId: Long,
     viewModel: GalleryViewModel,
+    autoPictureInPicture: Boolean,
     onBack: () -> Unit,
 ) {
     val media by viewModel.media.collectAsStateWithLifecycle()
@@ -71,7 +73,7 @@ fun MediaViewerScreen(
         when {
             items == null -> Loading()
             items.isEmpty() -> LaunchedEffect(Unit) { onBack() }
-            else -> Viewer(items, startId, viewModel, onBack)
+            else -> Viewer(items, startId, viewModel, autoPictureInPicture, onBack)
         }
     }
 }
@@ -81,6 +83,7 @@ private fun Viewer(
     items: List<MediaItem>,
     startId: Long,
     viewModel: GalleryViewModel,
+    autoPictureInPicture: Boolean,
     onBack: () -> Unit,
 ) {
     val pager = rememberPagerState(
@@ -91,7 +94,8 @@ private fun Viewer(
     val current = items[pager.currentPage.coerceIn(items.indices)]
 
     // Videos have their own controls, so the bars stay
-    val barsVisible = showBars || current.isVideo
+    val inPictureInPicture = isInPictureInPicture()
+    val barsVisible = (showBars || current.isVideo) && !inPictureInPicture
     SystemBars(visible = barsVisible)
     LaunchedEffect(pager.settledPage) { zoomed = false }
 
@@ -105,17 +109,24 @@ private fun Viewer(
             val isCurrent = page == pager.settledPage
             when {
                 !item.isVideo -> ZoomableImage(
-                    item = item,
+                    uri = item.uri,
+                    version = item.dateModified,
+                    description = item.displayName,
                     isCurrent = isCurrent,
                     onTap = { showBars = !showBars },
                     onZoomChange = { zoomed = it },
                 )
                 isCurrent -> VideoPlayer(
                     item.uri,
-                    Modifier
-                        .statusBarsPadding()
-                        .navigationBarsPadding()
-                        .padding(vertical = 56.dp),
+                    if (inPictureInPicture) {
+                        Modifier
+                    } else {
+                        Modifier
+                            .statusBarsPadding()
+                            .navigationBarsPadding()
+                            .padding(vertical = 56.dp)
+                    },
+                    autoPictureInPicture = autoPictureInPicture,
                 )
                 else -> MediaThumbnail(
                     item,
@@ -160,6 +171,10 @@ private fun Viewer(
                         if (current.isFavorite) R.string.remove_favorite else R.string.add_favorite,
                     ),
                 ) { viewModel.setFavorite(listOf(current), !current.isFavorite) }
+                BarButton(Icons.Filled.Share, stringResource(R.string.share)) {
+                    viewModel.share(listOf(current))
+                }
+                if (current.isVideo) PictureInPictureButton()
                 BarButton(Icons.Filled.Delete, stringResource(R.string.move_to_trash)) {
                     viewModel.setTrashed(listOf(current), true)
                 }
@@ -188,7 +203,7 @@ private fun ViewerBar(
 
 /** Light icons on black, hidden together with the viewer's bars. Also keeps the screen on. */
 @Composable
-private fun SystemBars(visible: Boolean) {
+fun SystemBars(visible: Boolean) {
     val window = LocalActivity.current?.window ?: return
     val view = LocalView.current
     val controller = remember(window, view) { WindowCompat.getInsetsController(window, view) }

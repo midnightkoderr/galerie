@@ -35,7 +35,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntSize
 import com.galerie.R
-import com.galerie.data.model.MediaItem
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -52,17 +51,20 @@ private sealed interface ImageState {
     data class Ready(val bitmap: Bitmap) : ImageState
 }
 
+/** The image is loaded again when [version] changes, for example after it was rotated. */
 @Composable
 fun ZoomableImage(
-    item: MediaItem,
+    uri: Uri,
+    version: Long,
+    description: String?,
     isCurrent: Boolean,
     onTap: () -> Unit,
     onZoomChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val resolver = LocalContext.current.contentResolver
-    val image by produceState<ImageState>(ImageState.Loading, item.id, item.dateModified) {
-        value = decode(resolver, item.uri)?.let { ImageState.Ready(it) } ?: ImageState.Failed
+    val image by produceState<ImageState>(ImageState.Loading, uri, version) {
+        value = decode(resolver, uri)?.let { ImageState.Ready(it) } ?: ImageState.Failed
     }
     var scale by remember { mutableFloatStateOf(1f) }
     var offset by remember { mutableStateOf(Offset.Zero) }
@@ -120,7 +122,7 @@ fun ZoomableImage(
             ImageState.Failed -> Text(stringResource(R.string.cannot_show), color = Color.White)
             is ImageState.Ready -> Image(
                 bitmap = state.bitmap.asImageBitmap(),
-                contentDescription = item.displayName,
+                contentDescription = description,
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer {
