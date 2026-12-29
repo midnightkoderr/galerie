@@ -64,6 +64,10 @@
     <string name="trash">Trash</string>
     <string name="restore">Restore</string>
     <string name="delete_forever">Delete forever</string>
+    <plurals name="delete_forever_text">
+        <item quantity="one">%d item will be deleted. It can\'t be restored.</item>
+        <item quantity="other">%d items will be deleted. They can\'t be restored.</item>
+    </plurals>
     <string name="empty_trash">Empty trash</string>
     <plurals name="days_left">
         <item quantity="one">%d day</item>
@@ -106,6 +110,8 @@
     <string name="auto_pip_text">Videos continue in a small window</string>
     <string name="import_text">Copy photos and videos from anywhere into your gallery</string>
     <string name="find_duplicates_text">Finds files that are exactly the same</string>
+    <string name="manage_media">Trash without asking</string>
+    <string name="manage_media_text">Skips Android\'s allow or deny dialog, also when files are renamed, moved or edited</string>
     <string name="trash_text">Restore items or delete them forever</string>
     <string name="tab_text">Show in the tab bar</string>
     <string name="settings_theme">Theme</string>

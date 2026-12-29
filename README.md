@@ -34,6 +34,7 @@ An offline photo and video gallery for Android. It has no internet permission, n
 - Import files from anywhere into the album Imported
 - Find files with identical content and move the extra copies to the trash
 - Trash that shows the days left, with restore and delete forever
+- Option to move to trash without the system's allow or deny dialog (Android 12 or later)
 
 ### Privacy
 
@@ -68,8 +69,9 @@ Backups run when you start them, not on a schedule.
 | --- | --- |
 | Photos and videos (storage on Android 11 and 12) | Showing your media. On Android 14 or later you can allow only selected items. |
 | Biometrics | App lock |
+| Media management (optional, Android 12 or later) | Trashing and changing files without a dialog |
 
-Every build is checked for network permissions and fails if it has any. Android asks you to confirm before Galerie changes or deletes your files.
+Every build is checked for network permissions and fails if it has any. Android asks you to confirm before Galerie changes or deletes your files, unless you allow media management. Galerie then still asks before it deletes anything for good.
 
 ## Development
 

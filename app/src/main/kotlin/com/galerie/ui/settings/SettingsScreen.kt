@@ -1,10 +1,14 @@
 package com.galerie.ui.settings
 
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.DocumentsContract
+import android.provider.MediaStore
+import android.provider.Settings
 import android.widget.Toast
+import androidx.annotation.RequiresApi
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
 import androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree
@@ -25,6 +29,7 @@ import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Gavel
@@ -64,6 +69,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.galerie.R
 import com.galerie.data.local.AppIcons
 import com.galerie.data.model.SortOrder
@@ -308,6 +314,7 @@ private fun LibrarySection(
     onOpenTrash: () -> Unit,
 ) = SettingsSection(R.string.settings_library) {
     val importer = rememberLauncherForActivityResult(OpenMultipleDocuments(), onImport)
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) MediaManagementRow()
     ActionRow(
         Icons.Outlined.AddPhotoAlternate,
         R.string.import_files,
@@ -325,6 +332,34 @@ private fun LibrarySection(
         stringResource(R.string.trash_text),
         onOpenTrash,
     )
+}
+
+/**
+ * Whether Android lets the app trash and change files without asking. Only the system settings
+ * can switch this, so the row opens them and shows what was chosen there.
+ */
+@RequiresApi(Build.VERSION_CODES.S)
+@Composable
+private fun MediaManagementRow() {
+    val context = LocalContext.current
+    var allowed by remember { mutableStateOf(MediaStore.canManageMedia(context)) }
+    LifecycleResumeEffect(Unit) {
+        allowed = MediaStore.canManageMedia(context)
+        onPauseOrDispose { }
+    }
+    SwitchRow(
+        Icons.Outlined.DeleteSweep,
+        R.string.manage_media,
+        allowed,
+        R.string.manage_media_text,
+    ) {
+        context.startActivity(
+            Intent(
+                Settings.ACTION_REQUEST_MANAGE_MEDIA,
+                Uri.fromParts("package", context.packageName, null),
+            ),
+        )
+    }
 }
 
 @Composable
