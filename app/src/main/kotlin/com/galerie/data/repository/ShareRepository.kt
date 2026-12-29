@@ -21,14 +21,20 @@ class ShareRepository(private val context: Context) {
     suspend fun withoutMetadata(items: List<MediaItem>): List<Uri> = withContext(Dispatchers.IO) {
         deleteOldCopies()
         val target = File(folder, System.currentTimeMillis().toString())
-        items.mapIndexed { index, item ->
-            ensureActive()
-            if (item.isVideo || item.mimeType == "image/gif") {
-                item.uri
-            } else {
-                // One folder per file, as files from different albums can have the same name
-                copy(item, File(target, index.toString()).apply { mkdirs() })
+        try {
+            items.mapIndexed { index, item ->
+                ensureActive()
+                if (item.isVideo || item.mimeType == "image/gif") {
+                    item.uri
+                } else {
+                    // One folder per file, as files from different albums can have the same name
+                    copy(item, File(target, index.toString()).apply { mkdirs() })
+                }
             }
+        } catch (error: Throwable) {
+            // Nothing is shared if one copy fails or the work is cancelled
+            target.deleteRecursively()
+            throw error
         }
     }
 
@@ -50,7 +56,7 @@ class ShareRepository(private val context: Context) {
     }
 
     /** The other app may still be reading the newest ones. */
-    private fun deleteOldCopies() {
+    suspend fun deleteOldCopies() = withContext(Dispatchers.IO) {
         val limit = System.currentTimeMillis() - KEEP_MILLIS
         folder.listFiles().orEmpty()
             .filter { it.lastModified() < limit }

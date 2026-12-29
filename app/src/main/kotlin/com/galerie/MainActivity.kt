@@ -38,6 +38,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        viewModel.deleteOldShareCopies()
         val delayMillis = (viewModel.preferences.value?.lockDelaySeconds ?: 0) * 1000L
         if (stoppedAt > 0 && SystemClock.elapsedRealtime() - stoppedAt > delayMillis) {
             viewModel.setLocked(true)
