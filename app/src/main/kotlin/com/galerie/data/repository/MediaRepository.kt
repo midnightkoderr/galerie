@@ -34,6 +34,10 @@ class MediaRepository(private val resolver: ContentResolver) {
     fun trashRequest(items: List<MediaItem>, trashed: Boolean): PendingIntent =
         MediaStore.createTrashRequest(resolver, items.map { it.uri }, trashed)
 
+    /** Asks for write access, for example to rename or move the items afterwards. */
+    fun writeRequest(items: List<MediaItem>): PendingIntent =
+        MediaStore.createWriteRequest(resolver, items.map { it.uri })
+
     fun deleteRequest(items: List<MediaItem>): PendingIntent =
         MediaStore.createDeleteRequest(resolver, items.map { it.uri })
 
