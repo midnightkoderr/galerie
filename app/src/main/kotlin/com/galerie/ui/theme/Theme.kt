@@ -23,8 +23,8 @@ private fun ColorScheme.pitchBlack() = copy(
     surfaceContainerLowest = Color.Black,
     surfaceContainerLow = Color(0xFF0A0A0A),
     surfaceContainer = Color(0xFF101010),
-    surfaceContainerHigh = Color(0xFF161616),
-    surfaceContainerHighest = Color(0xFF1C1C1C),
+    surfaceContainerHigh = Color(0xFF1E1E1E),
+    surfaceContainerHighest = Color(0xFF262626),
     surfaceVariant = Color(0xFF1C1C1C),
 )
 
