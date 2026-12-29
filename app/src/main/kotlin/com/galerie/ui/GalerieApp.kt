@@ -137,8 +137,11 @@ private fun GalerieNavigation(
             SettingsScreen(
                 preferences = preferences,
                 onChange = viewModel::updatePreferences,
+                icons = viewModel.appIcons,
+                onChooseBackupFolder = viewModel::chooseBackupFolder,
+                onBackUp = viewModel::backUp,
+                onRestoreSettings = viewModel::restoreSettings,
                 onImport = viewModel::import,
-                onBackup = viewModel::backup,
                 onOpenDuplicates = { navigation.navigate("duplicates") },
                 onOpenTrash = { navigation.navigate("trash") },
                 onBack = back,

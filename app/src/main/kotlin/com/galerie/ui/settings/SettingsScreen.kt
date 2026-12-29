@@ -3,8 +3,10 @@ package com.galerie.ui.settings
 import android.content.Context
 import android.net.Uri
 import android.os.Build
+import android.provider.DocumentsContract
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
 import androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree
 import androidx.activity.result.contract.ActivityResultContracts.OpenMultipleDocuments
 import androidx.compose.foundation.layout.Column
@@ -24,6 +26,7 @@ import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Gavel
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Info
@@ -41,6 +44,7 @@ import androidx.compose.material.icons.outlined.RoundedCorner
 import androidx.compose.material.icons.outlined.Save
 import androidx.compose.material.icons.outlined.Screenshot
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.SettingsBackupRestore
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.Vibration
 import androidx.compose.material.icons.outlined.VideoLibrary
@@ -48,19 +52,26 @@ import androidx.compose.material.icons.automirrored.outlined.VolumeOff
 import androidx.compose.material.icons.outlined.WifiOff
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import com.galerie.R
+import com.galerie.data.local.AppIcons
 import com.galerie.data.model.SortOrder
 import com.galerie.data.model.ThemeMode
 import com.galerie.data.model.UserPreferences
 import com.galerie.ui.components.BackTopBar
 import com.galerie.ui.components.openAppSettings
+import com.galerie.ui.gallery.BackupTask
 import com.galerie.ui.gallery.title
 import com.galerie.ui.lock.authenticate
 import com.galerie.ui.lock.canAuthenticate
@@ -73,8 +84,11 @@ private typealias Change = ((UserPreferences) -> UserPreferences) -> Unit
 fun SettingsScreen(
     preferences: UserPreferences,
     onChange: Change,
+    icons: AppIcons,
+    onChooseBackupFolder: (Uri, BackupTask?) -> Unit,
+    onBackUp: (BackupTask) -> Unit,
+    onRestoreSettings: (Uri) -> Unit,
     onImport: (List<Uri>) -> Unit,
-    onBackup: (Uri) -> Unit,
     onOpenDuplicates: () -> Unit,
     onOpenTrash: () -> Unit,
     onBack: () -> Unit,
@@ -86,12 +100,13 @@ fun SettingsScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(padding),
         ) {
-            LookSection(preferences, onChange)
+            LookSection(preferences, onChange, icons)
             GridSection(preferences, onChange)
             TabsSection(preferences, onChange)
             ViewerSection(preferences, onChange)
             PrivacySection(preferences, onChange)
-            LibrarySection(onImport, onBackup, onOpenDuplicates, onOpenTrash)
+            LibrarySection(onImport, onOpenDuplicates, onOpenTrash)
+            BackupSection(preferences, onChooseBackupFolder, onBackUp, onRestoreSettings)
             AboutSection()
             Spacer(Modifier.height(24.dp))
         }
@@ -99,7 +114,7 @@ fun SettingsScreen(
 }
 
 @Composable
-private fun LookSection(preferences: UserPreferences, onChange: Change) =
+private fun LookSection(preferences: UserPreferences, onChange: Change, icons: AppIcons) =
     SettingsSection(R.string.settings_look) {
         ChoiceRow(
             icon = if (preferences.themeMode == ThemeMode.Black) {
@@ -117,7 +132,7 @@ private fun LookSection(preferences: UserPreferences, onChange: Change) =
             },
             onSelect = { mode -> onChange { it.copy(themeMode = mode) } },
         )
-        AppIconPicker()
+        AppIconPicker(icons)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             SwitchRow(
                 Icons.Outlined.Palette,
@@ -289,12 +304,10 @@ private fun lockDelayName(seconds: Int): String = when {
 @Composable
 private fun LibrarySection(
     onImport: (List<Uri>) -> Unit,
-    onBackup: (Uri) -> Unit,
     onOpenDuplicates: () -> Unit,
     onOpenTrash: () -> Unit,
 ) = SettingsSection(R.string.settings_library) {
     val importer = rememberLauncherForActivityResult(OpenMultipleDocuments(), onImport)
-    val folderPicker = rememberLauncherForActivityResult(OpenDocumentTree()) { it?.let(onBackup) }
     ActionRow(
         Icons.Outlined.AddPhotoAlternate,
         R.string.import_files,
@@ -307,16 +320,69 @@ private fun LibrarySection(
         onOpenDuplicates,
     )
     ActionRow(
-        Icons.Outlined.Save,
-        R.string.back_up,
-        stringResource(R.string.back_up_text),
-    ) { folderPicker.launch(null) }
-    ActionRow(
         Icons.Outlined.Delete,
         R.string.trash,
         stringResource(R.string.trash_text),
         onOpenTrash,
     )
+}
+
+@Composable
+private fun BackupSection(
+    preferences: UserPreferences,
+    onChooseFolder: (Uri, BackupTask?) -> Unit,
+    onBackUp: (BackupTask) -> Unit,
+    onRestoreSettings: (Uri) -> Unit,
+) = SettingsSection(R.string.settings_backup) {
+    val folder = preferences.backupFolder?.toUri()
+    // What to do once a folder is picked. Null if only the folder is to be changed
+    var waiting by rememberSaveable { mutableStateOf<BackupTask?>(null) }
+    val folderPicker = rememberLauncherForActivityResult(OpenDocumentTree()) { picked ->
+        if (picked != null) onChooseFolder(picked, waiting)
+        waiting = null
+    }
+    val filePicker =
+        rememberLauncherForActivityResult(OpenDocument()) { it?.let(onRestoreSettings) }
+    val start = { task: BackupTask ->
+        if (folder == null) {
+            waiting = task
+            folderPicker.launch(null)
+        } else {
+            onBackUp(task)
+        }
+    }
+    ActionRow(
+        Icons.Outlined.Folder,
+        R.string.backup_folder,
+        folder?.folderName() ?: stringResource(R.string.backup_folder_none),
+    ) {
+        waiting = null
+        folderPicker.launch(folder)
+    }
+    ActionRow(
+        Icons.Outlined.PhotoLibrary,
+        R.string.back_up,
+        stringResource(R.string.back_up_text),
+    ) { start(BackupTask.Photos) }
+    ActionRow(
+        Icons.Outlined.Save,
+        R.string.save_settings,
+        stringResource(R.string.save_settings_text),
+    ) { start(BackupTask.Settings) }
+    ActionRow(
+        Icons.Outlined.SettingsBackupRestore,
+        R.string.restore_settings,
+        stringResource(R.string.restore_settings_text),
+    ) {
+        // Some file managers don't recognise JSON files as such
+        filePicker.launch(arrayOf("application/json", "application/octet-stream", "text/*"))
+    }
+}
+
+/** The path inside the storage, such as Documents/Galerie. */
+private fun Uri.folderName(): String {
+    val id = DocumentsContract.getTreeDocumentId(this)
+    return id.substringAfter(':').ifEmpty { id }
 }
 
 @Composable
