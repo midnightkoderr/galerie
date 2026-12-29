@@ -59,7 +59,7 @@ Backups run when you start them, not on a schedule.
 
 ## Good to know
 
-- **Sharing without metadata** makes a new copy of the photo. PNG stays PNG, and other formats become JPEG. Very large photos are scaled down. Videos and GIFs are shared with their metadata.
+- **Sharing without metadata** makes a new copy of the photo. PNG stays PNG, and other formats become JPEG. Very large photos are scaled down. The copies are deleted the next time you open the app, once they are an hour old. Videos and GIFs are shared with their metadata.
 - **Secure delete** skips the trash and can't be undone. Flash storage may still keep old copies that apps can't reach.
 - **Restoring settings** leaves the app lock and the backup folder as they are.
 

@@ -248,6 +248,10 @@ class GalleryViewModel(
         }
     }
 
+    fun deleteOldShareCopies() {
+        viewModelScope.launch { sharing.deleteOldCopies() }
+    }
+
     fun setLocked(locked: Boolean) {
         _isLocked.value = locked
     }

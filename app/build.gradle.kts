@@ -19,8 +19,8 @@ android {
         minSdk = 30
         targetSdk = 37
         // major * 10000 + minor * 100 + patch, checked by the workflows
-        versionCode = 10100
-        versionName = "1.1.0"
+        versionCode = 10200
+        versionName = "1.2.0"
         // 64-bit ARM only: native code in libraries for other processors is left out
         ndk {
             abiFilters += "arm64-v8a"
