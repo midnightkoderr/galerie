@@ -3,7 +3,7 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
-// Set by the release workflow. Without it the release APK is left unsigned.
+// Set by the release workflow
 val releaseKeystore: String? = System.getenv("KEYSTORE_PATH")
 
 android {
@@ -46,7 +46,8 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
-            signingConfig = signingConfigs.findByName("release")
+            // Without the release key, use the debug key so that test builds can be installed
+            signingConfig = signingConfigs.getByName(if (releaseKeystore != null) "release" else "debug")
         }
     }
 

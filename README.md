@@ -6,7 +6,7 @@ The project is at an early stage: the app starts, but the gallery features are n
 
 ## Builds
 
-GitHub Actions builds the app. Every push to `develop` and every pull request produces a test APK, attached to the workflow run. It installs next to a released version as a separate app.
+GitHub Actions builds the app. Every push to `develop` and every pull request produces a test APK, attached to the workflow run. Its signing key is temporary, so uninstall other versions before installing it.
 
 Merging a `release/{version}` branch into `main` publishes a signed APK as a GitHub Release.
 
