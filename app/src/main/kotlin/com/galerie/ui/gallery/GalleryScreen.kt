@@ -1,6 +1,8 @@
 package com.galerie.ui.gallery
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts.OpenMultipleDocuments
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -107,6 +109,7 @@ fun GalleryScreen(
     onOpen: (source: String, item: MediaItem) -> Unit,
     onOpenAlbum: (Long) -> Unit,
     onOpenTrash: () -> Unit,
+    onOpenDuplicates: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
     val media by viewModel.media.collectAsStateWithLifecycle()
@@ -116,6 +119,8 @@ fun GalleryScreen(
     val tab = preferences.currentTab
     var searchOpen by rememberSaveable(tab) { mutableStateOf(tab == HomeTab.Search) }
     var selected by remember(tab) { mutableStateOf(emptySet<Long>()) }
+
+    val importer = rememberLauncherForActivityResult(OpenMultipleDocuments(), viewModel::import)
 
     val source = when (tab) {
         HomeTab.Videos -> MediaSource.VIDEOS
@@ -178,7 +183,12 @@ fun GalleryScreen(
                         } else if (!searchOpen) {
                             GridActions(viewModel, preferences)
                         }
-                        OverflowMenu(onOpenTrash, onOpenSettings)
+                        OverflowMenu(
+                            R.string.import_files to { importer.launch(arrayOf("image/*", "video/*")) },
+                            R.string.duplicates to onOpenDuplicates,
+                            R.string.trash to onOpenTrash,
+                            R.string.settings to onOpenSettings,
+                        )
                     },
                 )
             }
@@ -298,25 +308,20 @@ private val SortOrder.title: Int
     }
 
 @Composable
-private fun OverflowMenu(onOpenTrash: () -> Unit, onOpenSettings: () -> Unit) {
+private fun OverflowMenu(vararg entries: Pair<Int, () -> Unit>) {
     var open by remember { mutableStateOf(false) }
     Box {
         BarButton(Icons.Filled.MoreVert, stringResource(R.string.more)) { open = true }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.trash)) },
-                onClick = {
-                    open = false
-                    onOpenTrash()
-                },
-            )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.settings)) },
-                onClick = {
-                    open = false
-                    onOpenSettings()
-                },
-            )
+            entries.forEach { (title, action) ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(title)) },
+                    onClick = {
+                        open = false
+                        action()
+                    },
+                )
+            }
         }
     }
 }

@@ -5,9 +5,14 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts.StartIntentSenderForResult
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -16,10 +21,10 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-import com.galerie.R
 import com.galerie.data.model.MediaItem
 import com.galerie.data.model.UserPreferences
 import com.galerie.ui.components.PermissionGate
+import com.galerie.ui.duplicates.DuplicatesScreen
 import com.galerie.ui.gallery.AlbumScreen
 import com.galerie.ui.gallery.GalleryScreen
 import com.galerie.ui.gallery.GalleryViewModel
@@ -34,7 +39,17 @@ fun GalerieApp(viewModel: GalleryViewModel = viewModel(factory = GalleryViewMode
     // Nothing is shown until the last used tab is known, which takes a moment on start
     preferences?.let { loaded ->
         PermissionGate(onAccessChanged = viewModel::reload) { banner ->
-            GalerieNavigation(viewModel, loaded, banner)
+            val isWorking by viewModel.isWorking.collectAsStateWithLifecycle()
+            Box {
+                GalerieNavigation(viewModel, loaded, banner)
+                if (isWorking) {
+                    LinearProgressIndicator(
+                        Modifier
+                            .fillMaxWidth()
+                            .statusBarsPadding(),
+                    )
+                }
+            }
         }
     }
 }
@@ -50,8 +65,8 @@ private fun SystemRequests(viewModel: GalleryViewModel) {
         viewModel.requests.collect { launcher.launch(IntentSenderRequest.Builder(it).build()) }
     }
     LaunchedEffect(viewModel) {
-        viewModel.failures.collect {
-            Toast.makeText(context, R.string.action_failed, Toast.LENGTH_SHORT).show()
+        viewModel.messages.collect {
+            Toast.makeText(context, it, Toast.LENGTH_SHORT).show()
         }
     }
 }
@@ -76,6 +91,7 @@ private fun GalerieNavigation(
                 onOpen = openItem,
                 onOpenAlbum = { navigation.navigate("album/$it") },
                 onOpenTrash = { navigation.navigate("trash") },
+                onOpenDuplicates = { navigation.navigate("duplicates") },
                 onOpenSettings = { navigation.navigate("settings") },
             )
         }
@@ -103,6 +119,7 @@ private fun GalerieNavigation(
             )
         }
         composable("trash") { TrashScreen(viewModel, preferences, back) }
+        composable("duplicates") { DuplicatesScreen(viewModel, back) }
         composable("settings") {
             SettingsScreen(preferences, viewModel::updatePreferences, back)
         }

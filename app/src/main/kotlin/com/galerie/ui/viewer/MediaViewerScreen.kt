@@ -49,6 +49,7 @@ import com.galerie.ui.components.BarButton
 import com.galerie.ui.components.MediaThumbnail
 import com.galerie.ui.gallery.GalleryViewModel
 import com.galerie.ui.gallery.Loading
+import com.galerie.ui.gallery.MediaActionsMenu
 import com.galerie.ui.gallery.MediaSource
 
 @Composable
@@ -162,6 +163,7 @@ private fun Viewer(
                 BarButton(Icons.Filled.Delete, stringResource(R.string.move_to_trash)) {
                     viewModel.setTrashed(listOf(current), true)
                 }
+                MediaActionsMenu(listOf(current), viewModel)
             }
         }
     }

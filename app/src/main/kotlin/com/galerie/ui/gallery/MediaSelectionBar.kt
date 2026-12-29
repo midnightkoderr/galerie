@@ -38,5 +38,6 @@ fun MediaSelectionBar(
             viewModel.setTrashed(selected, true)
             onClear()
         }
+        MediaActionsMenu(selected, viewModel, onDone = onClear)
     }
 }

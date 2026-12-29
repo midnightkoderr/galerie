@@ -29,9 +29,22 @@
     <string name="add_favorite">Add to favourites</string>
     <string name="remove_favorite">Remove from favourites</string>
     <string name="move_to_trash">Move to trash</string>
-    <string name="video">Video</string>
     <string name="cannot_show">This file can\'t be shown</string>
     <string name="action_failed">That didn\'t work. Please try again.</string>
+
+    <string name="rename">Rename</string>
+    <string name="file_name">Name</string>
+    <string name="copy_to">Copy to album</string>
+    <string name="move_to">Move to album</string>
+    <string name="new_album">New album</string>
+    <string name="copied">Copied</string>
+    <string name="import_files">Import files</string>
+    <string name="imported">Added to the album Imported</string>
+    <string name="duplicates">Find duplicates</string>
+    <string name="duplicates_text">These files are identical. The oldest one of each group is kept.</string>
+    <string name="trash_copies">Move copies to trash</string>
+    <string name="no_duplicates_title">No duplicates</string>
+    <string name="no_duplicates_text">Every photo and video is different.</string>
 
     <string name="trash">Trash</string>
     <string name="restore">Restore</string>

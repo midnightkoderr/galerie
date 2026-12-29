@@ -2,12 +2,14 @@ package com.galerie.ui.gallery
 
 import android.app.PendingIntent
 import android.content.IntentSender
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.galerie.GalerieApplication
+import com.galerie.R
 import com.galerie.data.cache.ThumbnailCache
 import com.galerie.data.local.UserPreferencesRepository
 import com.galerie.data.model.HomeTab
@@ -16,7 +18,10 @@ import com.galerie.data.model.MediaItem
 import com.galerie.data.model.UserPreferences
 import com.galerie.data.model.filteredBy
 import com.galerie.data.model.sortedBy
+import com.galerie.data.repository.FileRepository
 import com.galerie.data.repository.MediaRepository
+import java.io.IOException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
@@ -28,6 +33,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
@@ -41,6 +47,7 @@ import kotlinx.coroutines.withContext
 @OptIn(ExperimentalCoroutinesApi::class)
 class GalleryViewModel(
     private val repository: MediaRepository,
+    private val files: FileRepository,
     private val preferencesRepository: UserPreferencesRepository,
     val thumbnails: ThumbnailCache,
 ) : ViewModel() {
@@ -77,8 +84,23 @@ class GalleryViewModel(
     /** System dialogs to show. Report each outcome with [onRequestResult]. */
     val requests: Flow<IntentSender> = requestChannel.receiveAsFlow()
 
-    private val failureChannel = Channel<Unit>(Channel.CONFLATED)
-    val failures: Flow<Unit> = failureChannel.receiveAsFlow()
+    private val messageChannel = Channel<Int>(Channel.BUFFERED)
+
+    /** String resources to show briefly. */
+    val messages: Flow<Int> = messageChannel.receiveAsFlow()
+
+    private val _isWorking = MutableStateFlow(false)
+
+    /** True while files are copied, moved or compared. */
+    val isWorking = _isWorking.asStateFlow()
+
+    private val duplicateIds = MutableStateFlow<List<List<Long>>?>(null)
+
+    /** Null until [findDuplicates] is done. Items that were removed since are left out. */
+    val duplicates: StateFlow<List<List<MediaItem>>?> = combine(duplicateIds, media) { groups, items ->
+        val byId = items.orEmpty().associateBy { it.id }
+        groups?.map { ids -> ids.mapNotNull(byId::get) }?.filter { it.size > 1 }
+    }.shared()
 
     private class Step(val request: () -> PendingIntent, val onApproved: suspend () -> Unit)
 
@@ -114,6 +136,31 @@ class GalleryViewModel(
     fun delete(items: List<MediaItem>) =
         request(items, repository::deleteRequest, ::evict)
 
+    fun rename(item: MediaItem, newName: String) =
+        request(listOf(item), repository::writeRequest) { work { files.rename(item, newName) } }
+
+    fun move(items: List<MediaItem>, folder: String) =
+        request(items, repository::writeRequest) { chunk -> work { files.move(chunk, folder) } }
+
+    fun copy(items: List<MediaItem>, folder: String) {
+        viewModelScope.launch { work(R.string.copied) { files.copy(items, folder) } }
+    }
+
+    fun import(sources: List<Uri>) {
+        if (sources.isEmpty()) return
+        viewModelScope.launch { work(R.string.imported) { files.import(sources) } }
+    }
+
+    fun findDuplicates() {
+        duplicateIds.value = null
+        viewModelScope.launch {
+            work {
+                val items = media.filterNotNull().first()
+                duplicateIds.value = files.findDuplicates(items).map { group -> group.map { it.id } }
+            }
+        }
+    }
+
     fun onRequestResult(approved: Boolean) {
         val step = steps.removeFirstOrNull() ?: return
         if (!approved) {
@@ -124,6 +171,25 @@ class GalleryViewModel(
             step.onApproved()
             launchNext()
         }
+    }
+
+    /** Reports problems to the user instead of crashing. */
+    private suspend fun work(doneMessage: Int? = null, action: suspend () -> Unit) {
+        _isWorking.value = true
+        val message = try {
+            action()
+            doneMessage
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: IOException) {
+            R.string.action_failed
+        } catch (_: RuntimeException) {
+            // MediaStore refuses names and folders with different runtime exceptions
+            R.string.action_failed
+        } finally {
+            _isWorking.value = false
+        }
+        message?.let { messageChannel.send(it) }
     }
 
     private fun evict(items: List<MediaItem>) = items.forEach { thumbnails.evict(it.id) }
@@ -148,7 +214,7 @@ class GalleryViewModel(
         } catch (_: RuntimeException) {
             // MediaStore reports files that are gone by now as an illegal argument
             steps.clear()
-            failureChannel.send(Unit)
+            messageChannel.send(R.string.action_failed)
         }
     }
 
@@ -164,6 +230,7 @@ class GalleryViewModel(
                 val app = this[APPLICATION_KEY] as GalerieApplication
                 GalleryViewModel(
                     app.mediaRepository,
+                    app.fileRepository,
                     app.preferencesRepository,
                     app.thumbnailCache,
                 )
