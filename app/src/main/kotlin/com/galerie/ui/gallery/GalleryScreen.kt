@@ -151,7 +151,7 @@ fun GalleryScreen(
                         title = { Text(stringResource(tab.title)) },
                         actions = {
                             if (tab == HomeTab.Albums) {
-                                AlbumViewMenu(viewModel, preferences)
+                                AlbumViewButton(viewModel, preferences)
                                 OverflowMenu(
                                     R.string.import_files to {
                                         importer.launch(arrayOf("image/*", "video/*"))
@@ -169,7 +169,7 @@ fun GalleryScreen(
                                 }
                                 SortMenu(viewModel, preferences)
                                 if (tab == HomeTab.Photos) FilterMenu(filter, viewModel::setFilter)
-                                ColumnsMenu(viewModel, preferences)
+                                ColumnsButton(viewModel, preferences)
                                 BarButton(
                                     Icons.Outlined.Settings,
                                     stringResource(R.string.settings),
@@ -325,14 +325,44 @@ fun SortMenu(viewModel: GalleryViewModel, preferences: UserPreferences) = Choice
     onSelect = { order -> viewModel.updatePreferences { it.copy(sortOrder = order) } },
 )
 
+/** Each tap adds a column. After the last one it starts again at one. */
 @Composable
-fun ColumnsMenu(viewModel: GalleryViewModel, preferences: UserPreferences) = ChoiceMenu(
-    icon = Icons.Outlined.GridView,
-    description = R.string.change_view,
-    options = UserPreferences.COLUMN_RANGE.toList(),
-    current = preferences.gridColumnCount,
-    title = { pluralStringResource(R.plurals.column_count, it, it) },
-    onSelect = { count -> viewModel.updatePreferences { it.copy(gridColumnCount = count) } },
+fun ColumnsButton(viewModel: GalleryViewModel, preferences: UserPreferences) {
+    val count = preferences.gridColumnCount
+    ViewButton(pluralStringResource(R.plurals.column_count, count, count)) {
+        viewModel.updatePreferences {
+            it.copy(gridColumnCount = it.gridColumnCount % UserPreferences.COLUMN_RANGE.last + 1)
+        }
+    }
+}
+
+/** Each tap goes one step further: list, then two to four columns. */
+@Composable
+private fun AlbumViewButton(viewModel: GalleryViewModel, preferences: UserPreferences) {
+    val count = preferences.albumColumnCount
+    val current = if (preferences.albumsAsGrid) {
+        pluralStringResource(R.plurals.column_count, count, count)
+    } else {
+        stringResource(R.string.view_list)
+    }
+    ViewButton(current) {
+        viewModel.updatePreferences {
+            val range = UserPreferences.ALBUM_COLUMN_RANGE
+            when {
+                !it.albumsAsGrid -> it.copy(albumsAsGrid = true, albumColumnCount = range.first)
+                it.albumColumnCount < range.last -> it.copy(albumColumnCount = it.albumColumnCount + 1)
+                else -> it.copy(albumsAsGrid = false)
+            }
+        }
+    }
+}
+
+/** [current] is read out by screen readers, as the symbol doesn't show it. */
+@Composable
+private fun ViewButton(current: String, onClick: () -> Unit) = BarButton(
+    Icons.Outlined.GridView,
+    stringResource(R.string.change_view, current),
+    onClick,
 )
 
 @Composable
@@ -343,33 +373,6 @@ private fun FilterMenu(current: MediaFilter, onSelect: (MediaFilter) -> Unit) = 
     current = current,
     title = { stringResource(it.title) },
     onSelect = onSelect,
-)
-
-/** Stands for the list in the menu of [AlbumViewMenu], next to the column counts. */
-private const val LIST = 0
-
-@Composable
-private fun AlbumViewMenu(viewModel: GalleryViewModel, preferences: UserPreferences) = ChoiceMenu(
-    icon = Icons.Outlined.GridView,
-    description = R.string.change_view,
-    options = listOf(LIST) + UserPreferences.ALBUM_COLUMN_RANGE,
-    current = if (preferences.albumsAsGrid) preferences.albumColumnCount else LIST,
-    title = {
-        if (it == LIST) {
-            stringResource(R.string.view_list)
-        } else {
-            pluralStringResource(R.plurals.column_count, it, it)
-        }
-    },
-    onSelect = { choice ->
-        viewModel.updatePreferences {
-            if (choice == LIST) {
-                it.copy(albumsAsGrid = false)
-            } else {
-                it.copy(albumsAsGrid = true, albumColumnCount = choice)
-            }
-        }
-    },
 )
 
 val SortOrder.title: Int

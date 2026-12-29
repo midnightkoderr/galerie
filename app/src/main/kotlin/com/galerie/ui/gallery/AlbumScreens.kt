@@ -147,7 +147,7 @@ fun AlbumScreen(
             } else {
                 BackTopBar(items?.firstOrNull()?.bucketName.orEmpty(), onBack) {
                     SortMenu(viewModel, preferences)
-                    ColumnsMenu(viewModel, preferences)
+                    ColumnsButton(viewModel, preferences)
                 }
             }
         },
