@@ -86,6 +86,7 @@ fun TrashScreen(
                 onClick = { selected = selected.toggle(it.id) },
                 onLongClick = { selected = selected.toggle(it.id) },
                 modifier = Modifier.padding(padding),
+                rounded = preferences.roundedThumbnails,
                 label = { item ->
                     val days = item.daysLeft(now)
                     pluralStringResource(R.plurals.days_left, days, days)

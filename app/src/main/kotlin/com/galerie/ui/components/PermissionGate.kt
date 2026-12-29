@@ -126,7 +126,7 @@ private fun PartialAccessBanner(onManage: () -> Unit) {
     }
 }
 
-private fun Context.openAppSettings() {
+fun Context.openAppSettings() {
     startActivity(
         Intent(
             Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
