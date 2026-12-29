@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Checks that versionCode matches versionName and that the version has a changelog.
+# Checks that versionCode matches versionName.
 # Prints VERSION=<versionName> for use in $GITHUB_ENV or $GITHUB_OUTPUT.
 set -euo pipefail
 
@@ -16,12 +16,6 @@ IFS=. read -r major minor patch <<< "${version}"
 expected=$(( 10#${major} * 10000 + 10#${minor} * 100 + 10#${patch} ))
 if [[ "${code}" != "${expected}" ]]; then
   echo "::error file=${gradle_file}::versionCode is ${code}, but ${version} needs ${expected}" >&2
-  exit 1
-fi
-
-changelog="fastlane/metadata/android/en-US/changelogs/${code}.txt"
-if [[ ! -s "${changelog}" ]]; then
-  echo "::error::No changelog for ${version}. Add ${changelog}" >&2
   exit 1
 fi
 

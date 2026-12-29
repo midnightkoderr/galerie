@@ -31,7 +31,7 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Check version and changelog
+      - name: Check version
         id: version
         # Not piped: the default shell would ignore a failure on the left of a pipe
         run: |
