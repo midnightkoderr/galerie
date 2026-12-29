@@ -1,5 +1,8 @@
 package com.galerie.ui.trash
 
+import android.content.Context
+import android.os.Build
+import android.provider.MediaStore
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -7,6 +10,7 @@ import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.RestoreFromTrash
 import androidx.compose.material.icons.filled.SelectAll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -16,10 +20,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.galerie.R
+import com.galerie.data.model.MediaItem
 import com.galerie.data.model.UserPreferences
 import com.galerie.ui.components.BackTopBar
 import com.galerie.ui.components.BarButton
@@ -30,7 +36,10 @@ import com.galerie.ui.gallery.GalleryViewModel
 import com.galerie.ui.gallery.Loading
 import com.galerie.ui.gallery.toggle
 
-/** Android asks for confirmation itself before anything is deleted for good. */
+/**
+ * Android asks for confirmation itself before anything is deleted for good, unless the app
+ * may manage media. The screen asks then.
+ */
 @Composable
 fun TrashScreen(
     viewModel: GalleryViewModel,
@@ -41,6 +50,12 @@ fun TrashScreen(
     var selected by remember { mutableStateOf(emptySet<Long>()) }
     val selectedItems = remember(items, selected) { items.orEmpty().filter { it.id in selected } }
     val now = remember(items) { System.currentTimeMillis() }
+    val context = LocalContext.current
+    // Items waiting for the app's own confirmation
+    var doomed by remember { mutableStateOf(emptyList<MediaItem>()) }
+    val deleteForever = { chosen: List<MediaItem> ->
+        if (context.canManageMedia()) doomed = chosen else viewModel.delete(chosen)
+    }
 
     BackHandler(enabled = selectedItems.isNotEmpty()) { selected = emptySet() }
 
@@ -55,13 +70,13 @@ fun TrashScreen(
                         viewModel.setTrashed(selectedItems, false)
                     }
                     BarButton(Icons.Filled.DeleteForever, stringResource(R.string.delete_forever)) {
-                        viewModel.delete(selectedItems)
+                        deleteForever(selectedItems)
                     }
                 }
             } else {
                 BackTopBar(stringResource(R.string.trash), onBack) {
                     if (!items.isNullOrEmpty()) {
-                        TextButton(onClick = { viewModel.delete(items.orEmpty()) }) {
+                        TextButton(onClick = { deleteForever(items.orEmpty()) }) {
                             Text(stringResource(R.string.empty_trash))
                         }
                     }
@@ -94,4 +109,29 @@ fun TrashScreen(
             )
         }
     }
+    if (doomed.isNotEmpty()) {
+        AlertDialog(
+            onDismissRequest = { doomed = emptyList() },
+            title = { Text(stringResource(R.string.delete_forever)) },
+            text = {
+                Text(pluralStringResource(R.plurals.delete_forever_text, doomed.size, doomed.size))
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.delete(doomed)
+                        doomed = emptyList()
+                    },
+                ) { Text(stringResource(R.string.delete_forever)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { doomed = emptyList() }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+        )
+    }
 }
+
+private fun Context.canManageMedia(): Boolean =
+    Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && MediaStore.canManageMedia(this)
