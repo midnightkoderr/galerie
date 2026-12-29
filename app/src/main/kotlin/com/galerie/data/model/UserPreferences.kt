@@ -12,6 +12,7 @@ data class UserPreferences(
     val showSearchTab: Boolean = true,
     val lastTab: HomeTab = HomeTab.Photos,
     val albumsAsGrid: Boolean = true,
+    val albumColumnCount: Int = 2,
     val sortOrder: SortOrder = SortOrder.Newest,
     val themeMode: ThemeMode = ThemeMode.Black,
     val dynamicColor: Boolean = true,
@@ -20,6 +21,15 @@ data class UserPreferences(
     val stripMetadata: Boolean = true,
     val appLock: Boolean = false,
     val blockScreenshots: Boolean = false,
+    /** How long the app can be left before it locks. */
+    val lockDelaySeconds: Int = 30,
+    val showDayHeadings: Boolean = true,
+    val roundedThumbnails: Boolean = true,
+    val keepScreenOn: Boolean = true,
+    val autoplayVideos: Boolean = true,
+    val loopVideos: Boolean = false,
+    val muteVideos: Boolean = false,
+    val blockOverlays: Boolean = true,
 ) {
     val visibleTabs: List<HomeTab>
         get() = HomeTab.entries.filter { tab ->
@@ -38,5 +48,7 @@ data class UserPreferences(
     companion object {
         const val DEFAULT_COLUMNS = 3
         val COLUMN_RANGE = 1..5
+        val ALBUM_COLUMN_RANGE = 2..4
+        val LOCK_DELAYS = listOf(0, 30, 60, 300)
     }
 }
