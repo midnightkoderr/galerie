@@ -1,30 +1,110 @@
 package com.galerie.ui
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
+import android.app.Activity
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts.StartIntentSenderForResult
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import com.galerie.R
+import com.galerie.data.model.MediaItem
+import com.galerie.data.model.UserPreferences
+import com.galerie.ui.components.PermissionGate
+import com.galerie.ui.gallery.AlbumScreen
+import com.galerie.ui.gallery.GalleryScreen
+import com.galerie.ui.gallery.GalleryViewModel
+import com.galerie.ui.settings.SettingsScreen
+import com.galerie.ui.trash.TrashScreen
+import com.galerie.ui.viewer.MediaViewerScreen
 
 @Composable
-fun GalerieApp() {
-    Scaffold { innerPadding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = stringResource(R.string.app_name),
-                style = MaterialTheme.typography.headlineMedium,
+fun GalerieApp(viewModel: GalleryViewModel = viewModel(factory = GalleryViewModel.Factory)) {
+    SystemRequests(viewModel)
+    val preferences by viewModel.preferences.collectAsStateWithLifecycle()
+    // Nothing is shown until the last used tab is known, which takes a moment on start
+    preferences?.let { loaded ->
+        PermissionGate(onAccessChanged = viewModel::reload) { banner ->
+            GalerieNavigation(viewModel, loaded, banner)
+        }
+    }
+}
+
+/** Shows Android's own confirmation dialogs for changes to files. */
+@Composable
+private fun SystemRequests(viewModel: GalleryViewModel) {
+    val context = LocalContext.current
+    val launcher = rememberLauncherForActivityResult(StartIntentSenderForResult()) { result ->
+        viewModel.onRequestResult(approved = result.resultCode == Activity.RESULT_OK)
+    }
+    LaunchedEffect(viewModel) {
+        viewModel.requests.collect { launcher.launch(IntentSenderRequest.Builder(it).build()) }
+    }
+    LaunchedEffect(viewModel) {
+        viewModel.failures.collect {
+            Toast.makeText(context, R.string.action_failed, Toast.LENGTH_SHORT).show()
+        }
+    }
+}
+
+@Composable
+private fun GalerieNavigation(
+    viewModel: GalleryViewModel,
+    preferences: UserPreferences,
+    banner: @Composable () -> Unit,
+) {
+    val navigation = rememberNavController()
+    val back: () -> Unit = { navigation.popBackStack() }
+    val openItem = { source: String, item: MediaItem ->
+        navigation.navigate("viewer/$source/${item.id}")
+    }
+    NavHost(navigation, startDestination = "gallery") {
+        composable("gallery") {
+            GalleryScreen(
+                viewModel = viewModel,
+                preferences = preferences,
+                banner = banner,
+                onOpen = openItem,
+                onOpenAlbum = { navigation.navigate("album/$it") },
+                onOpenTrash = { navigation.navigate("trash") },
+                onOpenSettings = { navigation.navigate("settings") },
             )
+        }
+        composable(
+            "album/{id}",
+            arguments = listOf(navArgument("id") { type = NavType.LongType }),
+        ) { entry ->
+            AlbumScreen(
+                albumId = entry.arguments?.getLong("id") ?: 0,
+                viewModel = viewModel,
+                preferences = preferences,
+                onOpen = openItem,
+                onBack = back,
+            )
+        }
+        composable(
+            "viewer/{source}/{id}",
+            arguments = listOf(navArgument("id") { type = NavType.LongType }),
+        ) { entry ->
+            MediaViewerScreen(
+                source = entry.arguments?.getString("source").orEmpty(),
+                startId = entry.arguments?.getLong("id") ?: 0,
+                viewModel = viewModel,
+                onBack = back,
+            )
+        }
+        composable("trash") { TrashScreen(viewModel, preferences, back) }
+        composable("settings") {
+            SettingsScreen(preferences, viewModel::updatePreferences, back)
         }
     }
 }
