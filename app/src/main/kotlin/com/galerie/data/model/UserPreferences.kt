@@ -3,6 +3,8 @@ package com.galerie.data.model
 /** Tabs of the bottom bar. Photos and Albums are always shown. */
 enum class HomeTab { Photos, Videos, Albums, Favorites, Search }
 
+enum class ThemeMode { Black, Light }
+
 data class UserPreferences(
     val gridColumnCount: Int = DEFAULT_COLUMNS,
     val showVideosTab: Boolean = false,
@@ -11,6 +13,13 @@ data class UserPreferences(
     val lastTab: HomeTab = HomeTab.Photos,
     val albumsAsGrid: Boolean = true,
     val sortOrder: SortOrder = SortOrder.Newest,
+    val themeMode: ThemeMode = ThemeMode.Black,
+    val dynamicColor: Boolean = true,
+    val haptics: Boolean = true,
+    val autoPictureInPicture: Boolean = false,
+    val stripMetadata: Boolean = true,
+    val appLock: Boolean = false,
+    val blockScreenshots: Boolean = false,
 ) {
     val visibleTabs: List<HomeTab>
         get() = HomeTab.entries.filter { tab ->

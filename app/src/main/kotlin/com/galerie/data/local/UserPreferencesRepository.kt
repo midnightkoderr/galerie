@@ -43,6 +43,13 @@ class UserPreferencesRepository(context: Context) {
             lastTab = enumOr(stored[LAST_TAB], defaults.lastTab),
             albumsAsGrid = stored[ALBUMS_AS_GRID] ?: defaults.albumsAsGrid,
             sortOrder = enumOr(stored[SORT_ORDER], defaults.sortOrder),
+            themeMode = enumOr(stored[THEME_MODE], defaults.themeMode),
+            dynamicColor = stored[DYNAMIC_COLOR] ?: defaults.dynamicColor,
+            haptics = stored[HAPTICS] ?: defaults.haptics,
+            autoPictureInPicture = stored[AUTO_PIP] ?: defaults.autoPictureInPicture,
+            stripMetadata = stored[STRIP_METADATA] ?: defaults.stripMetadata,
+            appLock = stored[APP_LOCK] ?: defaults.appLock,
+            blockScreenshots = stored[BLOCK_SCREENSHOTS] ?: defaults.blockScreenshots,
         )
     }
 
@@ -57,6 +64,13 @@ class UserPreferencesRepository(context: Context) {
         stored[LAST_TAB] = value.lastTab.name
         stored[ALBUMS_AS_GRID] = value.albumsAsGrid
         stored[SORT_ORDER] = value.sortOrder.name
+        stored[THEME_MODE] = value.themeMode.name
+        stored[DYNAMIC_COLOR] = value.dynamicColor
+        stored[HAPTICS] = value.haptics
+        stored[AUTO_PIP] = value.autoPictureInPicture
+        stored[STRIP_METADATA] = value.stripMetadata
+        stored[APP_LOCK] = value.appLock
+        stored[BLOCK_SCREENSHOTS] = value.blockScreenshots
     }
 
     private inline fun <reified T : Enum<T>> enumOr(name: String?, default: T): T =
@@ -70,5 +84,12 @@ class UserPreferencesRepository(context: Context) {
         val LAST_TAB = stringPreferencesKey("last_tab")
         val ALBUMS_AS_GRID = booleanPreferencesKey("albums_as_grid")
         val SORT_ORDER = stringPreferencesKey("sort_order")
+        val THEME_MODE = stringPreferencesKey("theme_mode")
+        val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
+        val HAPTICS = booleanPreferencesKey("haptics")
+        val AUTO_PIP = booleanPreferencesKey("auto_picture_in_picture")
+        val STRIP_METADATA = booleanPreferencesKey("strip_metadata")
+        val APP_LOCK = booleanPreferencesKey("app_lock")
+        val BLOCK_SCREENSHOTS = booleanPreferencesKey("block_screenshots")
     }
 }
