@@ -83,4 +83,6 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
 
     testImplementation(libs.junit)
+    // Unit tests only get an empty stand-in for the JSON classes that are part of Android
+    testImplementation(libs.json)
 }
