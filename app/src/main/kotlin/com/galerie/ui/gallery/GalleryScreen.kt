@@ -7,24 +7,26 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Sort
-import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Photo
-import androidx.compose.material.icons.filled.PhotoAlbum
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SearchOff
-import androidx.compose.material.icons.filled.VideoLibrary
+import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -32,12 +34,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
@@ -51,8 +49,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -83,15 +82,6 @@ object MediaSource {
     }
 }
 
-private val HomeTab.icon: ImageVector
-    get() = when (this) {
-        HomeTab.Photos -> Icons.Filled.Photo
-        HomeTab.Videos -> Icons.Filled.VideoLibrary
-        HomeTab.Albums -> Icons.Filled.PhotoAlbum
-        HomeTab.Favorites -> Icons.Filled.Favorite
-        HomeTab.Search -> Icons.Filled.Search
-    }
-
 val HomeTab.title: Int
     get() = when (this) {
         HomeTab.Photos -> R.string.tab_photos
@@ -99,6 +89,14 @@ val HomeTab.title: Int
         HomeTab.Albums -> R.string.tab_albums
         HomeTab.Favorites -> R.string.tab_favorites
         HomeTab.Search -> R.string.tab_search
+    }
+
+private val MediaFilter.title: Int
+    get() = when (this) {
+        MediaFilter.All -> R.string.filter_all
+        MediaFilter.Favorites -> R.string.tab_favorites
+        MediaFilter.Photos -> R.string.tab_photos
+        MediaFilter.Videos -> R.string.tab_videos
     }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -118,9 +116,9 @@ fun GalleryScreen(
     val query by viewModel.query.collectAsStateWithLifecycle()
     val filter by viewModel.filter.collectAsStateWithLifecycle()
     val tab = preferences.currentTab
-    var searchOpen by rememberSaveable(tab) { mutableStateOf(tab == HomeTab.Search) }
+    // Search inside the Photos tab, for when the Search tab is hidden
+    var searchOpen by rememberSaveable(tab) { mutableStateOf(false) }
     var selected by remember(tab) { mutableStateOf(emptySet<Long>()) }
-
     val importer = rememberLauncherForActivityResult(OpenMultipleDocuments(), viewModel::import)
 
     val source = when (tab) {
@@ -130,129 +128,138 @@ fun GalleryScreen(
     }
     val items = remember(source, media, results) { MediaSource.select(source, media, results) }
     val selectedItems = remember(items, selected) { items.orEmpty().filter { it.id in selected } }
-
-    BackHandler(enabled = searchOpen && tab == HomeTab.Photos) {
+    val closeSearch = {
         searchOpen = false
         viewModel.setQuery("")
     }
 
-    Scaffold(
-        topBar = {
-            if (selectedItems.isNotEmpty()) {
-                MediaSelectionBar(
-                    selected = selectedItems,
-                    onSelectAll = { selected = items.orEmpty().mapTo(HashSet()) { it.id } },
-                    onClear = { selected = emptySet() },
-                    viewModel = viewModel,
-                )
-            } else {
-                TopAppBar(
-                    title = {
-                        if (searchOpen) {
-                            SearchField(query, viewModel::setQuery)
-                        } else {
-                            Text(stringResource(tab.title))
-                        }
-                    },
-                    actions = {
-                        if (tab == HomeTab.Photos) {
-                            BarButton(
-                                if (searchOpen) Icons.Filled.Close else Icons.Filled.Search,
-                                stringResource(if (searchOpen) R.string.close else R.string.tab_search),
-                            ) {
-                                searchOpen = !searchOpen
-                                viewModel.setQuery("")
-                            }
-                        }
-                        if (tab == HomeTab.Albums) {
-                            BarButton(
-                                if (preferences.albumsAsGrid) {
-                                    Icons.AutoMirrored.Filled.ViewList
-                                } else {
-                                    Icons.Filled.GridView
-                                },
-                                stringResource(
-                                    if (preferences.albumsAsGrid) {
-                                        R.string.show_as_list
-                                    } else {
-                                        R.string.show_as_grid
+    BackHandler(enabled = searchOpen, onBack = closeSearch)
+
+    Box(Modifier.fillMaxSize()) {
+        Scaffold(
+            topBar = {
+                when {
+                    selectedItems.isNotEmpty() -> MediaSelectionBar(
+                        selected = selectedItems,
+                        onSelectAll = { selected = items.orEmpty().mapTo(HashSet()) { it.id } },
+                        onClear = { selected = emptySet() },
+                        viewModel = viewModel,
+                    )
+                    tab == HomeTab.Search -> SearchPill(query, viewModel::setQuery, onClose = null)
+                    searchOpen -> SearchPill(query, viewModel::setQuery, closeSearch)
+                    else -> TopAppBar(
+                        title = { Text(stringResource(tab.title)) },
+                        actions = {
+                            if (tab == HomeTab.Albums) {
+                                AlbumViewMenu(viewModel, preferences)
+                                OverflowMenu(
+                                    R.string.import_files to {
+                                        importer.launch(arrayOf("image/*", "video/*"))
                                     },
-                                ),
-                            ) {
-                                viewModel.updatePreferences { it.copy(albumsAsGrid = !it.albumsAsGrid) }
+                                    R.string.duplicates to onOpenDuplicates,
+                                    R.string.trash to onOpenTrash,
+                                    R.string.settings to onOpenSettings,
+                                )
+                            } else {
+                                if (tab == HomeTab.Photos && !preferences.showSearchTab) {
+                                    BarButton(
+                                        Icons.Filled.Search,
+                                        stringResource(R.string.tab_search),
+                                    ) { searchOpen = true }
+                                }
+                                SortMenu(viewModel, preferences)
+                                if (tab == HomeTab.Photos) FilterMenu(filter, viewModel::setFilter)
+                                ColumnsMenu(viewModel, preferences)
+                                BarButton(
+                                    Icons.Outlined.Settings,
+                                    stringResource(R.string.settings),
+                                    onOpenSettings,
+                                )
                             }
-                        } else if (!searchOpen) {
-                            GridActions(viewModel, preferences)
-                        }
-                        OverflowMenu(
-                            R.string.import_files to { importer.launch(arrayOf("image/*", "video/*")) },
-                            R.string.duplicates to onOpenDuplicates,
-                            R.string.trash to onOpenTrash,
-                            R.string.settings to onOpenSettings,
+                        },
+                    )
+                }
+            },
+        ) { padding ->
+            // Lists scroll behind the floating tabs and end above them
+            val listPadding = PaddingValues(
+                bottom = padding.calculateBottomPadding() + FLOATING_TABS_SPACE,
+            )
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .padding(top = padding.calculateTopPadding()),
+            ) {
+                banner()
+                if (tab == HomeTab.Search && query.isNotBlank()) {
+                    FilterChips(filter, viewModel::setFilter)
+                }
+                when {
+                    // Nothing to see until something is typed
+                    tab == HomeTab.Search && query.isBlank() -> Unit
+                    items == null || media == null -> Loading()
+                    media.isNullOrEmpty() -> EmptyState(
+                        Icons.Filled.PhotoLibrary,
+                        stringResource(R.string.empty_media_title),
+                        stringResource(R.string.empty_media_text),
+                    )
+                    tab == HomeTab.Albums -> {
+                        val albums = remember(media) { media.orEmpty().toAlbums() }
+                        AlbumList(
+                            albums = albums,
+                            asGrid = preferences.albumsAsGrid,
+                            columns = preferences.albumColumnCount,
+                            contentPadding = if (preferences.albumsAsGrid) {
+                                PaddingValues(
+                                    start = 12.dp,
+                                    top = 12.dp,
+                                    end = 12.dp,
+                                    bottom = listPadding.calculateBottomPadding(),
+                                )
+                            } else {
+                                listPadding
+                            },
+                            thumbnails = viewModel.thumbnails,
+                            onOpen = onOpenAlbum,
                         )
-                    },
-                )
-            }
-        },
-        bottomBar = {
-            NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
-                preferences.visibleTabs.forEach { entry ->
-                    NavigationBarItem(
-                        selected = entry == tab,
-                        onClick = { if (entry != tab) viewModel.selectTab(entry) },
-                        icon = { Icon(entry.icon, contentDescription = null) },
-                        label = { Text(stringResource(entry.title)) },
+                    }
+                    items.isEmpty() && tab == HomeTab.Favorites -> EmptyState(
+                        Icons.Filled.Favorite,
+                        stringResource(R.string.empty_favorites_title),
+                        stringResource(R.string.empty_favorites_text),
+                    )
+                    items.isEmpty() -> EmptyState(
+                        Icons.Filled.SearchOff,
+                        stringResource(R.string.empty_results_title),
+                        stringResource(R.string.empty_results_text),
+                    )
+                    else -> MediaGrid(
+                        items = items,
+                        columns = preferences.gridColumnCount,
+                        thumbnails = viewModel.thumbnails,
+                        selected = selected,
+                        onClick = { item ->
+                            if (selectedItems.isEmpty()) {
+                                onOpen(source, item)
+                            } else {
+                                selected = selected.toggle(item.id)
+                            }
+                        },
+                        onLongClick = { selected = selected.toggle(it.id) },
+                        showDays = preferences.showDayHeadings && preferences.sortOrder.isByDate,
+                        rounded = preferences.roundedThumbnails,
+                        contentPadding = listPadding,
                     )
                 }
             }
-        },
-    ) { padding ->
-        Column(
-            Modifier
-                .fillMaxSize()
-                .padding(padding),
-        ) {
-            banner()
-            if (tab == HomeTab.Photos || tab == HomeTab.Search) {
-                FilterRow(filter, viewModel::setFilter)
-            }
-            when {
-                items == null || media == null -> Loading()
-                media.isNullOrEmpty() -> EmptyState(
-                    Icons.Filled.PhotoLibrary,
-                    stringResource(R.string.empty_media_title),
-                    stringResource(R.string.empty_media_text),
-                )
-                tab == HomeTab.Albums -> {
-                    val albums = remember(media) { media.orEmpty().toAlbums() }
-                    AlbumList(albums, preferences.albumsAsGrid, viewModel.thumbnails, onOpenAlbum)
-                }
-                items.isEmpty() && tab == HomeTab.Favorites -> EmptyState(
-                    Icons.Filled.Favorite,
-                    stringResource(R.string.empty_favorites_title),
-                    stringResource(R.string.empty_favorites_text),
-                )
-                items.isEmpty() -> EmptyState(
-                    Icons.Filled.SearchOff,
-                    stringResource(R.string.empty_results_title),
-                    stringResource(R.string.empty_results_text),
-                )
-                else -> MediaGrid(
-                    items = items,
-                    columns = preferences.gridColumnCount,
-                    thumbnails = viewModel.thumbnails,
-                    selected = selected,
-                    onClick = { item ->
-                        if (selectedItems.isEmpty()) {
-                            onOpen(source, item)
-                        } else {
-                            selected = selected.toggle(item.id)
-                        }
-                    },
-                    onLongClick = { selected = selected.toggle(it.id) },
-                    showDays = preferences.sortOrder.isByDate,
-                )
-            }
+        }
+        if (selectedItems.isEmpty()) {
+            FloatingTabs(
+                tabs = preferences.visibleTabs,
+                current = tab,
+                onSelect = viewModel::selectTab,
+                modifier = Modifier.align(Alignment.BottomCenter),
+            )
         }
     }
 }
@@ -265,41 +272,107 @@ fun Loading() {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
 }
 
-/** Column count and sort order, shared by every screen with a media grid. */
+/** A top bar button with a menu to pick one of [options]. */
 @Composable
-fun GridActions(viewModel: GalleryViewModel, preferences: UserPreferences) {
-    val description = stringResource(R.string.columns_description)
-    TextButton(
-        onClick = {
-            viewModel.updatePreferences {
-                it.copy(gridColumnCount = it.gridColumnCount % UserPreferences.COLUMN_RANGE.last + 1)
-            }
-        },
-        modifier = Modifier.semantics { contentDescription = description },
-    ) {
-        Text(stringResource(R.string.columns_button, preferences.gridColumnCount))
-    }
+private fun <T> ChoiceMenu(
+    icon: ImageVector,
+    description: Int,
+    options: List<T>,
+    current: T,
+    title: @Composable (T) -> String,
+    onSelect: (T) -> Unit,
+) {
     var open by remember { mutableStateOf(false) }
     Box {
-        BarButton(Icons.AutoMirrored.Filled.Sort, stringResource(R.string.sort)) { open = true }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            SortOrder.entries.forEach { order ->
+        BarButton(icon, stringResource(description)) { open = true }
+        DropdownMenu(
+            expanded = open,
+            onDismissRequest = { open = false },
+            shape = MaterialTheme.shapes.large,
+        ) {
+            options.forEach { option ->
+                val isCurrent = option == current
                 DropdownMenuItem(
-                    text = { Text(stringResource(order.title)) },
-                    leadingIcon = {
-                        RadioButton(selected = order == preferences.sortOrder, onClick = null)
+                    text = {
+                        Text(
+                            title(option),
+                            color = if (isCurrent) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            },
+                            style = MaterialTheme.typography.bodyLarge,
+                        )
                     },
                     onClick = {
                         open = false
-                        viewModel.updatePreferences { it.copy(sortOrder = order) }
+                        onSelect(option)
                     },
+                    modifier = Modifier.semantics { selected = isCurrent },
                 )
             }
         }
     }
 }
 
-private val SortOrder.title: Int
+@Composable
+fun SortMenu(viewModel: GalleryViewModel, preferences: UserPreferences) = ChoiceMenu(
+    icon = Icons.AutoMirrored.Filled.Sort,
+    description = R.string.sort,
+    options = SortOrder.entries,
+    current = preferences.sortOrder,
+    title = { stringResource(it.title) },
+    onSelect = { order -> viewModel.updatePreferences { it.copy(sortOrder = order) } },
+)
+
+@Composable
+fun ColumnsMenu(viewModel: GalleryViewModel, preferences: UserPreferences) = ChoiceMenu(
+    icon = Icons.Outlined.GridView,
+    description = R.string.change_view,
+    options = UserPreferences.COLUMN_RANGE.toList(),
+    current = preferences.gridColumnCount,
+    title = { pluralStringResource(R.plurals.column_count, it, it) },
+    onSelect = { count -> viewModel.updatePreferences { it.copy(gridColumnCount = count) } },
+)
+
+@Composable
+private fun FilterMenu(current: MediaFilter, onSelect: (MediaFilter) -> Unit) = ChoiceMenu(
+    icon = Icons.Filled.FilterList,
+    description = R.string.filter,
+    options = MediaFilter.entries,
+    current = current,
+    title = { stringResource(it.title) },
+    onSelect = onSelect,
+)
+
+/** Stands for the list in the menu of [AlbumViewMenu], next to the column counts. */
+private const val LIST = 0
+
+@Composable
+private fun AlbumViewMenu(viewModel: GalleryViewModel, preferences: UserPreferences) = ChoiceMenu(
+    icon = Icons.Outlined.GridView,
+    description = R.string.change_view,
+    options = listOf(LIST) + UserPreferences.ALBUM_COLUMN_RANGE,
+    current = if (preferences.albumsAsGrid) preferences.albumColumnCount else LIST,
+    title = {
+        if (it == LIST) {
+            stringResource(R.string.view_list)
+        } else {
+            pluralStringResource(R.plurals.column_count, it, it)
+        }
+    },
+    onSelect = { choice ->
+        viewModel.updatePreferences {
+            if (choice == LIST) {
+                it.copy(albumsAsGrid = false)
+            } else {
+                it.copy(albumsAsGrid = true, albumColumnCount = choice)
+            }
+        }
+    },
+)
+
+val SortOrder.title: Int
     get() = when (this) {
         SortOrder.Newest -> R.string.sort_newest
         SortOrder.Oldest -> R.string.sort_oldest
@@ -327,23 +400,46 @@ private fun OverflowMenu(vararg entries: Pair<Int, () -> Unit>) {
     }
 }
 
+/** [onClose] adds a back button in place of the search symbol. */
 @Composable
-private fun SearchField(query: String, onChange: (String) -> Unit) {
+private fun SearchPill(query: String, onChange: (String) -> Unit, onClose: (() -> Unit)?) {
     TextField(
         value = query,
         onValueChange = onChange,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .statusBarsPadding()
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 8.dp),
         placeholder = { Text(stringResource(R.string.search_hint), maxLines = 1) },
+        leadingIcon = {
+            if (onClose == null) {
+                Icon(Icons.Filled.Search, contentDescription = null)
+            } else {
+                BarButton(
+                    Icons.AutoMirrored.Filled.ArrowBack,
+                    stringResource(R.string.back),
+                    onClose,
+                )
+            }
+        },
+        trailingIcon = {
+            if (query.isNotEmpty()) {
+                BarButton(Icons.Filled.Close, stringResource(R.string.clear)) { onChange("") }
+            }
+        },
         singleLine = true,
+        shape = CircleShape,
         colors = TextFieldDefaults.colors(
-            focusedContainerColor = Color.Transparent,
-            unfocusedContainerColor = Color.Transparent,
+            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            focusedIndicatorColor = Color.Transparent,
+            unfocusedIndicatorColor = Color.Transparent,
         ),
     )
 }
 
 @Composable
-private fun FilterRow(selected: MediaFilter, onSelect: (MediaFilter) -> Unit) {
+private fun FilterChips(current: MediaFilter, onSelect: (MediaFilter) -> Unit) {
     Row(
         modifier = Modifier
             .horizontalScroll(rememberScrollState())
@@ -352,20 +448,9 @@ private fun FilterRow(selected: MediaFilter, onSelect: (MediaFilter) -> Unit) {
     ) {
         MediaFilter.entries.forEach { filter ->
             FilterChip(
-                selected = filter == selected,
+                selected = filter == current,
                 onClick = { onSelect(filter) },
-                label = {
-                    Text(
-                        stringResource(
-                            when (filter) {
-                                MediaFilter.All -> R.string.filter_all
-                                MediaFilter.Favorites -> R.string.tab_favorites
-                                MediaFilter.Photos -> R.string.tab_photos
-                                MediaFilter.Videos -> R.string.tab_videos
-                            },
-                        ),
-                    )
-                },
+                label = { Text(stringResource(filter.title)) },
             )
         }
     }

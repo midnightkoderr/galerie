@@ -43,14 +43,16 @@ import com.galerie.ui.components.MediaThumbnail
 fun AlbumList(
     albums: List<Album>,
     asGrid: Boolean,
+    columns: Int,
+    contentPadding: PaddingValues,
     thumbnails: ThumbnailCache,
     onOpen: (Long) -> Unit,
 ) {
     if (asGrid) {
         LazyVerticalGrid(
-            columns = GridCells.Adaptive(150.dp),
+            columns = GridCells.Fixed(columns),
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(12.dp),
+            contentPadding = contentPadding,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
@@ -63,7 +65,7 @@ fun AlbumList(
                 ) {
                     MediaThumbnail(
                         album.cover,
-                        ThumbnailCache.sizeForColumns(2),
+                        ThumbnailCache.sizeForColumns(columns),
                         thumbnails,
                         Modifier
                             .aspectRatio(1f)
@@ -81,7 +83,7 @@ fun AlbumList(
             }
         }
     } else {
-        LazyColumn(Modifier.fillMaxSize()) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = contentPadding) {
             items(albums, key = { it.id }) { album ->
                 ListItem(
                     headlineContent = {
@@ -144,7 +146,8 @@ fun AlbumScreen(
                 )
             } else {
                 BackTopBar(items?.firstOrNull()?.bucketName.orEmpty(), onBack) {
-                    GridActions(viewModel, preferences)
+                    SortMenu(viewModel, preferences)
+                    ColumnsMenu(viewModel, preferences)
                 }
             }
         },
@@ -166,7 +169,8 @@ fun AlbumScreen(
                 },
                 onLongClick = { selected = selected.toggle(it.id) },
                 modifier = Modifier.padding(padding),
-                showDays = preferences.sortOrder.isByDate,
+                showDays = preferences.showDayHeadings && preferences.sortOrder.isByDate,
+                rounded = preferences.roundedThumbnails,
             )
         }
     }
