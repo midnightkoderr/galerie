@@ -17,18 +17,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.galerie.R
 import com.galerie.data.local.AppIcon
 import com.galerie.data.local.AppIcons
@@ -67,10 +64,8 @@ private val AppIcon.look: IconLook
     }
 
 @Composable
-fun AppIconPicker() {
-    val context = LocalContext.current
-    val icons = remember { AppIcons(context.applicationContext) }
-    var current by remember { mutableStateOf(icons.current()) }
+fun AppIconPicker(icons: AppIcons) {
+    val current by icons.current.collectAsStateWithLifecycle()
     Column(Modifier.padding(16.dp)) {
         Text(stringResource(R.string.app_icon), style = MaterialTheme.typography.bodyLarge)
         Text(
@@ -88,10 +83,7 @@ fun AppIconPicker() {
                 IconChoice(
                     look = icon.look,
                     isSelected = icon == current,
-                    onClick = {
-                        current = icon
-                        icons.select(icon)
-                    },
+                    onClick = { icons.select(icon) },
                     modifier = Modifier.weight(1f),
                 )
             }

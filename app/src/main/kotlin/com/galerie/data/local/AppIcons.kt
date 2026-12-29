@@ -6,6 +6,9 @@ import android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DEFAULT
 import android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED
 import android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED
 import android.content.pm.PackageManager.DONT_KILL_APP
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /** The home screen icons. Each one is an activity-alias in the manifest, and one is enabled. */
 enum class AppIcon(val alias: String) {
@@ -26,12 +29,15 @@ enum class AppIcon(val alias: String) {
 class AppIcons(private val context: Context) {
     private val packages = context.packageManager
 
-    fun current(): AppIcon = AppIcon.entries.firstOrNull(::isEnabled) ?: AppIcon.Default
+    private val _current =
+        MutableStateFlow(AppIcon.entries.firstOrNull(::isEnabled) ?: AppIcon.Default)
+    val current: StateFlow<AppIcon> = _current.asStateFlow()
 
     fun select(icon: AppIcon) {
         // The new one first, so that the app is never without an icon
         setEnabled(icon, true)
         AppIcon.entries.filter { it != icon }.forEach { setEnabled(it, false) }
+        _current.value = icon
     }
 
     private fun isEnabled(icon: AppIcon) =
