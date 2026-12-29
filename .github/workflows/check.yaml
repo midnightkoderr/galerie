@@ -1,0 +1,79 @@
+name: Check
+
+# The build gate: the app is not built locally, so every push to develop and every
+# pull request is compiled and tested here.
+on:
+  push:
+    branches: [develop]
+    paths-ignore: &docs
+      - '**.md'
+      - 'LICENSE'
+      - '.github/dependabot.yaml'
+  pull_request:
+    branches: [develop, main]
+    # ready_for_review starts the check when a draft is marked ready
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths-ignore: *docs
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # Pull requests skip to the newest commit; every push to develop keeps its own result
+  # Skipped draft runs get their own group, so that they can't cancel a real run
+  group: check-${{ github.event.pull_request.number || github.run_id }}-${{ github.event.pull_request.draft }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    # Draft pull requests are skipped until they are marked ready for review
+    if: github.event.pull_request.draft != true
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Check version
+        run: bash .github/scripts/check_version.sh >> "${GITHUB_ENV}"
+
+      - name: Validate Gradle wrapper
+        uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+
+      - name: Set up Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+          cache: gradle
+
+      # Release build, as code shrinking can break an app that works as a debug build.
+      # It is signed with a temporary key, never with the release key.
+      # --continue reports test and lint problems together instead of one per run
+      - name: Build, test and lint
+        run: ./gradlew testDebugUnitTest lintRelease assembleRelease --continue --console=plain
+
+      - name: Check permissions
+        run: bash .github/scripts/check_permissions.sh app/build/outputs/apk/release/app-release.apk
+
+      - name: Name the APK
+        env:
+          BUILD_NAME: ${{ github.event.pull_request.number && format('pr{0}', github.event.pull_request.number) || github.run_number }}
+        run: cp app/build/outputs/apk/release/app-release.apk "galerie-${VERSION}-${BUILD_NAME}-test-arm64-v8a.apk"
+
+      - name: Upload APK
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: galerie-test-apk
+          path: galerie-*-test-arm64-v8a.apk
+          retention-days: 7
+
+      - name: Upload reports
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reports
+          path: app/build/reports
+          if-no-files-found: ignore
+          retention-days: 7
