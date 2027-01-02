@@ -1,8 +1,9 @@
 name: Release
 
 # Runs when a release/{version} branch is merged into main, or manually from the Actions tab.
-# - From main: publishes a GitHub Release and creates the tag v<version>.
-# - From any other branch: only uploads the signed APK as a workflow artifact.
+# Publishes a GitHub Release and creates the tag v<version>.
+# Only main can use the "release" environment, which holds the signing secrets. For an APK of another
+# branch, open a pull request.
 on:
   push:
     branches: [main]
@@ -23,7 +24,9 @@ concurrency:
 
 jobs:
   build:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    environment: release
     timeout-minutes: 30
     outputs:
       version: ${{ steps.version.outputs.VERSION }}
@@ -40,7 +43,6 @@ jobs:
           echo "${line}" >> "${GITHUB_OUTPUT}"
 
       - name: Check the version is new
-        if: github.ref == 'refs/heads/main'
         run: |
           if git ls-remote --exit-code --tags origin "refs/tags/v${VERSION}" > /dev/null; then
             echo "::error::Version ${VERSION} is already released. Raise versionName and versionCode in app/build.gradle.kts."
@@ -99,7 +101,6 @@ jobs:
   # Separate from build, so re-running a failed release does not rebuild the APK
   release:
     needs: build
-    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: write
